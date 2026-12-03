@@ -51,3 +51,20 @@ Designing a card (0.10.0, shared program E4c), the same for every product:
 | `CardDocView` | The card document a builder loads: what will be drawn, the person's choice, and why anything was dropped, restored or refused; a refused design is handed back (`design`) so the canvas reopens it. |
 
 The product owns the queued job (retries, `report()`), the backfill command, the signed card route the renderer opens, and the storage. Portify wraps the kit's `AiRender::snapshot()` as its `CardRenderer`.
+
+## Work sessions (`Shirahcan\Pml\Work\*`, 0.45.0)
+
+Porter's general work engine (Porter work sessions, 2026-12-03): Porter reads a goal and its log, declares what it needs
+as tool calls, the tools run, everything is logged, and the session carries on, waits (for the user or their browser
+tab), is done, or failed. First kind: Portify's `generate_tests`; later `walkthrough` and `assist`. The kit stores
+nothing: the product implements `WorkHost`.
+
+| Class | What it does |
+|---|---|
+| `WorkLoop` | One turn: budget check, model call (`porter.work_step`), tools in order, pause / done / failed |
+| `WorkTool` | A tool: name, tier (`read`, `act`, `test_data`), a full description (purpose, when, when not), `run()` |
+| `WorkResult` | `ok`, `pause` (for `you` or the `tab`), `fail`; each with a first-person summary |
+| `WorkContext` | The session's id, owner, kind and allowed tiers |
+| `WorkHost` | The product's side: log, status, model call, tools, kind rules, spent and limits |
+
+An unset budget and a reached budget both pause with a plain question before any model call.
