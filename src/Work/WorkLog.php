@@ -10,9 +10,17 @@ namespace Shirahcan\Pml\Work;
  *
  * Before this, one session's log reached 314 steps (~700 000 characters) and every older page read was cut to its first
  * 3 000 characters, so the model lost the buttons it had read and read the same page again (14 times in one session).
+ *
+ * A record has a kind (`record_kind`, default `page`), which names its handle: a code read is `source #<seq>`. A kind
+ * listed in SHOWN_WHILE_RECENT is shown whole while it is one of the recent steps (the model reads it at once, without
+ * spending a call to open what it just asked for), then by handle like any record (owner 2026-12-05: each read is its own
+ * record, fed to the task that asks for it).
  */
 final class WorkLog
 {
+    /** Record kinds shown whole while recent: a code read is asked for to be used at once. */
+    public const SHOWN_WHILE_RECENT = ['source'];
+
     /**
      * @param  list<array{seq: int, type: string, tool?: ?string, summary?: ?string, data?: mixed}>  $log
      * @return list<array<string, mixed>>
@@ -24,12 +32,15 @@ final class WorkLog
         foreach (array_values($log) as $i => $step) {
             $data = $step['data'] ?? null;
             if (is_array($data) && array_key_exists('record', $data)) {
+                $kind = (string) ($data['record_kind'] ?? 'page');
+                $handle = (string) ($data['handle'] ?? self::handle((int) $step['seq'], $kind));
                 $kept = $data;
-                unset($kept['record']);
-                $kept['record'] = [
-                    'handle' => (string) ($data['handle'] ?? self::handle((int) $step['seq'])),
-                    'kept_whole' => 'open it by its handle when you need what it holds',
-                ];
+                if ($i >= $recentFrom && in_array($kind, self::SHOWN_WHILE_RECENT, true)) {
+                    $kept['handle'] = $handle;
+                } else {
+                    unset($kept['record']);
+                    $kept['record'] = ['handle' => $handle, 'kept_whole' => 'open it by its handle when you need what it holds'];
+                }
                 $data = $kept;
             }
             if ($data !== null) {
@@ -43,19 +54,19 @@ final class WorkLog
         return $out;
     }
 
-    /** The handle a record is opened by: `page #<seq>` for the step that holds it. */
-    public static function handle(int $seq): string
+    /** The handle a record is opened by: `<kind> #<seq>` for the step that holds it (`page #42`, `source #42`). */
+    public static function handle(int $seq, string $kind = 'page'): string
     {
-        return "page #{$seq}";
+        return "{$kind} #{$seq}";
     }
 
-    /** The step seq a handle names ("page #42", "#42" or "42"), or null. */
+    /** The step seq a handle names ("page #42", "source #42", "#42" or "42"), or null. */
     public static function seqOf(string|int $handle): ?int
     {
         if (is_int($handle)) {
             return $handle > 0 ? $handle : null;
         }
 
-        return preg_match('/^\s*(?:page\s*)?#?\s*(\d+)\s*$/i', $handle, $m) === 1 ? (int) $m[1] : null;
+        return preg_match('/^\s*(?:(?:page|source)\s*)?#?\s*(\d+)\s*$/i', $handle, $m) === 1 ? (int) $m[1] : null;
     }
 }
