@@ -99,6 +99,13 @@ final class WorkLoop
 
                 continue;
             }
+            if ($why === '' && $tool instanceof StatesItsStep) {
+                try {
+                    $why = trim($tool->stepLine($input));
+                } catch (\Throwable) {
+                    $why = '';
+                }
+            }
             $host->append($id, ['type' => 'need', 'tool' => $name, 'summary' => $why !== '' ? $why : "I'm using {$name}.", 'data' => ['input' => $input]]);
 
             try {

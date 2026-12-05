@@ -125,6 +125,50 @@ final class WorkLoopTest extends TestCase
         $this->assertSame(['read_dump', 'read_knowledge'], array_column($host->modelVars['tools'], 'name'));
     }
 
+    public function test_a_need_without_a_why_is_stated_by_the_tool_and_the_models_why_wins(): void
+    {
+        $saves = new class implements \Shirahcan\Pml\Work\StatesItsStep
+        {
+            public function name(): string
+            {
+                return 'write_demo';
+            }
+
+            public function tier(): string
+            {
+                return WorkTool::TIER_READ;
+            }
+
+            public function describe(): array
+            {
+                return ['purpose' => 'Saves a demo.', 'when' => 'When written.', 'when_not' => 'Otherwise.', 'input_schema' => []];
+            }
+
+            public function stepLine(array $input): string
+            {
+                return "I am saving the demo \"{$input['title']}\" as a draft.";
+            }
+
+            public function run(array $input, WorkContext $ctx): WorkResult
+            {
+                return WorkResult::ok([], 'Saved.');
+            }
+        };
+        $plain = $this->tool('read_dump', WorkTool::TIER_READ, fn () => WorkResult::ok([], 'Read.'));
+        $host = $this->host([$saves, $plain], ['needs' => [
+            ['tool' => 'write_demo', 'input' => ['title' => 'Sign-up']],
+            ['tool' => 'write_demo', 'input' => ['title' => 'Sign-up'], 'why' => 'I save the fixed captions.'],
+            ['tool' => 'read_dump', 'input' => []],
+        ]]);
+
+        (new WorkLoop)->step($host, $this->ctx(), 'demo');
+
+        $needs = array_values(array_filter($host->steps, fn ($s) => $s['type'] === 'need'));
+        $this->assertSame('I am saving the demo "Sign-up" as a draft.', $needs[0]['summary']);
+        $this->assertSame('I save the fixed captions.', $needs[1]['summary'], "the model's own why wins");
+        $this->assertSame("I'm using read_dump.", $needs[2]['summary'], 'a tool that cannot say keeps the plain line');
+    }
+
     public function test_a_pause_stops_the_turn_before_the_next_tool(): void
     {
         $ask = $this->tool('ask_user', WorkTool::TIER_READ, fn () => WorkResult::pause(WorkResult::WAIT_YOU, ['question' => 'Which case types?'], 'I asked which case types count.'));
