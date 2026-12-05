@@ -57,6 +57,53 @@ final class WorkMemory
     }
 
     /**
+     * The deltas in a model's `memory` answer, whatever wrapper the model put round them: a list of deltas (the asked
+     * shape), one delta on its own, or an object holding the list under any key (`{"changes": [...]}`, seen from the
+     * audit judge 2026-12-05, when every one of its facts was refused as an op-less delta).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function deltas(mixed $raw): array
+    {
+        if (! is_array($raw) || $raw === []) {
+            return [];
+        }
+        if (array_is_list($raw)) {
+            $out = [];
+            foreach ($raw as $item) {
+                if (is_array($item)) {
+                    $out = array_merge($out, isset($item['op']) || ! self::wraps($item) ? [$item] : self::deltas($item));
+                }
+            }
+
+            return $out;
+        }
+        if (isset($raw['op'])) {
+            return [$raw];
+        }
+        $out = [];
+        foreach ($raw as $value) {
+            if (is_array($value)) {
+                $out = array_merge($out, self::deltas($value));
+            }
+        }
+
+        return $out;
+    }
+
+    /** An op-less object whose values hold deltas: a wrapper, not a delta. */
+    private static function wraps(array $item): bool
+    {
+        foreach ($item as $value) {
+            if (is_array($value) && $value !== [] && (array_is_list($value) || isset($value['op']))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Applies the deltas in order. A delta that fails a check is skipped and named; the rest still apply.
      *
      * @param  list<array<string, mixed>>  $deltas

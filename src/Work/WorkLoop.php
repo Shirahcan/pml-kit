@@ -80,7 +80,7 @@ final class WorkLoop
             return self::FAILED;
         }
         if ($memory !== null) {
-            $this->remember($memory, $id, (array) ($reply['memory'] ?? []));
+            $this->remember($memory, $id, WorkMemory::deltas($reply['memory'] ?? []));
         }
 
         if (is_string($say = $reply['say'] ?? null) && trim($say) !== '') {
@@ -152,7 +152,7 @@ final class WorkLoop
 
             return self::FAILED;
         }
-        $refused = $this->remember($memory, $id, (array) ($reply['memory'] ?? []));
+        $refused = $this->remember($memory, $id, WorkMemory::deltas($reply['memory'] ?? []));
         $memory->chunkServed($id, $chunk);
         $covered = trim((string) ($reply['covered'] ?? ''));
         $host->append($id, ['type' => 'result', 'tool' => 'read', 'summary' => "I read chunk {$chunk['chunk']} of {$chunk['of']} of {$chunk['handle']}".($covered !== '' ? ": {$covered}" : '.'),

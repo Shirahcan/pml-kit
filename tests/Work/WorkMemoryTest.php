@@ -62,4 +62,17 @@ final class WorkMemoryTest extends TestCase
         $this->assertSame(2, $back->version);
         $this->assertArrayNotHasKey('removed', $back->forModel());
     }
+
+    public function test_deltas_are_found_inside_any_wrapper_the_model_puts_round_them(): void
+    {
+        $fact = ['op' => 'add_fact', 'text' => 'x', 'cites' => [['handle' => 'page #1', 'quote' => 'x']]];
+        $plan = ['op' => 'set_plan', 'plan' => ['a']];
+
+        $this->assertSame([$fact, $plan], WorkMemory::deltas([$fact, $plan]), 'the asked shape');
+        $this->assertSame([$fact, $plan], WorkMemory::deltas(['changes' => [$fact, $plan]]), 'the judge wrapped the list');
+        $this->assertSame([$fact], WorkMemory::deltas($fact), 'one delta on its own');
+        $this->assertSame([$fact, $plan], WorkMemory::deltas([['deltas' => [$fact]], $plan]), 'a wrapper inside the list');
+        $this->assertSame([], WorkMemory::deltas('nothing'));
+        $this->assertSame([], WorkMemory::deltas(null));
+    }
 }
