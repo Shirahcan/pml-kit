@@ -56,9 +56,11 @@ final class WorkLoopMemoryTest extends TestCase
                 return $r;
             }
 
+            public array $extra = [];
+
             public function tools(string $kind): array
             {
-                return [];
+                return $this->extra;
             }
 
             public function kindRules(string $kind): string
@@ -163,6 +165,37 @@ final class WorkLoopMemoryTest extends TestCase
         $this->assertSame([], $host->mem->facts);
         $this->assertStringContainsString('"Sign up now" is not in page #7', $host->tasks[1][1]['memory_refused'][0]);
         $this->assertSame(WorkLoop::MEMORY_TASK, $host->tasks[0][0], 'a normal turn on the memory path');
+    }
+
+    public function test_each_path_offers_only_its_own_tools(): void
+    {
+        $host = $this->host([], [['done' => true]]);
+        $host->extra = [
+            new class implements \Shirahcan\Pml\Work\MemoryPathTool
+            {
+                public function name(): string { return 'read_resource'; }
+
+                public function tier(): string { return WorkTool::TIER_READ; }
+
+                public function describe(): array { return ['purpose' => 'p']; }
+
+                public function run(array $input, WorkContext $ctx): \Shirahcan\Pml\Work\WorkResult { return \Shirahcan\Pml\Work\WorkResult::ok([], 'ok'); }
+            },
+            new class implements \Shirahcan\Pml\Work\LogPathTool
+            {
+                public function name(): string { return 'open_page'; }
+
+                public function tier(): string { return WorkTool::TIER_READ; }
+
+                public function describe(): array { return ['purpose' => 'p']; }
+
+                public function run(array $input, WorkContext $ctx): \Shirahcan\Pml\Work\WorkResult { return \Shirahcan\Pml\Work\WorkResult::ok([], 'ok'); }
+            },
+        ];
+
+        (new WorkLoop)->step($host, $this->ctx(), 'g');
+
+        $this->assertSame(['read_resource'], array_column($host->tasks[0][1]['tools'], 'name'));
     }
 
     public function test_a_failed_chunk_read_is_not_marked_served(): void

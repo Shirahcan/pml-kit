@@ -53,6 +53,10 @@ final class WorkLoop
 
         $tools = [];
         foreach ($host->tools($ctx->kind) as $tool) {
+            // Each path offers only its own tools: resources by handle with memory, log records without.
+            if ($memory !== null ? $tool instanceof LogPathTool : $tool instanceof MemoryPathTool) {
+                continue;
+            }
             $tools[$tool->name()] = $tool;
         }
 
