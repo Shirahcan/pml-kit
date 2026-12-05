@@ -45,6 +45,11 @@ final class WorkLogTest extends TestCase
         $this->assertStringContainsString('source #1', $out[0]['data']);
         $this->assertStringContainsString('the whole code 5', $out[4]['data'], 'a recent read is used at once');
         $this->assertStringContainsString('source #5', $out[4]['data'], 'and carries the handle to cite it by');
+
+        $long = ['seq' => 9, 'type' => 'result', 'data' => ['record_kind' => 'source', 'record' => ['code' => str_repeat('y', 30000).' LAST LINE']]];
+        $whole = WorkLog::compact([$long], 4, 20000)[0]['data'];
+        $this->assertStringContainsString('LAST LINE', $whole, 'a recent code read is never cut');
+        $this->assertStringStartsWith('{"handle":"source #9"', $whole, 'its handle comes first');
     }
 
     public function test_a_page_record_is_never_whole_even_when_recent(): void

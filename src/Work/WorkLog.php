@@ -31,12 +31,15 @@ final class WorkLog
         $out = [];
         foreach (array_values($log) as $i => $step) {
             $data = $step['data'] ?? null;
+            $whole = false;
             if (is_array($data) && array_key_exists('record', $data)) {
                 $kind = (string) ($data['record_kind'] ?? 'page');
                 $handle = (string) ($data['handle'] ?? self::handle((int) $step['seq'], $kind));
                 $kept = $data;
                 if ($i >= $recentFrom && in_array($kind, self::SHOWN_WHILE_RECENT, true)) {
-                    $kept['handle'] = $handle;
+                    // Handle first, and never cut: the tool already bounds a read (a code read is at most 250 lines).
+                    $kept = ['handle' => $handle] + $kept;
+                    $whole = true;
                 } else {
                     unset($kept['record']);
                     $kept['record'] = ['handle' => $handle, 'kept_whole' => 'open it by its handle when you need what it holds'];
@@ -46,7 +49,7 @@ final class WorkLog
             if ($data !== null) {
                 $text = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
                 $max = $i >= $recentFrom ? $recentChars : $olderChars;
-                $data = mb_strlen((string) $text) > $max ? mb_substr((string) $text, 0, $max).' ...(cut)' : $text;
+                $data = ! $whole && mb_strlen((string) $text) > $max ? mb_substr((string) $text, 0, $max).' ...(cut)' : $text;
             }
             $out[] = $data === null ? $step : ['data' => $data] + $step;
         }
