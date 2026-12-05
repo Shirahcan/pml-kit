@@ -35,6 +35,9 @@ final class WorkLoop
     /** A chunk turn: the model reads one chunk of a resource into its memory (plan porter-resource-memory 5). */
     public const CHUNK_TASK = 'porter.work_chunk';
 
+    /** A normal turn on the memory path: the same as TASK, with the working memory and its delta contract. */
+    public const MEMORY_TASK = 'porter.work_step_memory';
+
     /** @return string the session's status after this turn */
     public function step(WorkHost $host, WorkContext $ctx, string $goal): string
     {
@@ -65,7 +68,7 @@ final class WorkLoop
             $vars['memory_refused'] = $memory->lastRefusals($id);
         }
         try {
-            $reply = $host->model($id, self::TASK, $vars);
+            $reply = $host->model($id, $memory !== null ? self::MEMORY_TASK : self::TASK, $vars);
         } catch (\Throwable $e) {
             $host->append($id, ['type' => 'error', 'summary' => 'I could not decide my next step: '.$e->getMessage()]);
             $host->status($id, self::FAILED);

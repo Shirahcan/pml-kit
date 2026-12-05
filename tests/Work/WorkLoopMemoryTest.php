@@ -162,6 +162,7 @@ final class WorkLoopMemoryTest extends TestCase
 
         $this->assertSame([], $host->mem->facts);
         $this->assertStringContainsString('"Sign up now" is not in page #7', $host->tasks[1][1]['memory_refused'][0]);
+        $this->assertSame(WorkLoop::MEMORY_TASK, $host->tasks[0][0], 'a normal turn on the memory path');
     }
 
     public function test_a_failed_chunk_read_is_not_marked_served(): void
