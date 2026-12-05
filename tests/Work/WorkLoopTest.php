@@ -203,6 +203,17 @@ final class WorkLoopTest extends TestCase
         $this->assertSame([], $host->modelVars['tools'], 'a tool outside the tiers is never even offered');
     }
 
+    public function test_an_empty_need_is_skipped_and_a_nameless_one_is_told_the_tool_names(): void
+    {
+        $read = $this->tool('read_page', WorkTool::TIER_READ, fn () => WorkResult::ok([], 'read'));
+        $host = $this->host([$read], ['needs' => [[], ['tool' => '', 'input' => []], ['tool' => '', 'input' => ['page' => 3]]]]);
+
+        (new WorkLoop)->step($host, $this->ctx([WorkTool::TIER_READ]), 'goal');
+
+        $this->assertSame(['refused'], array_column($host->steps, 'type'), 'two empty entries ask for nothing; only the one with input is answered');
+        $this->assertStringContainsString('Name one of: read_page.', $host->steps[0]['summary']);
+    }
+
     public function test_a_failed_tool_is_logged_for_the_model_and_the_turn_goes_on(): void
     {
         $bad = $this->tool('read_dump', WorkTool::TIER_READ, fn () => WorkResult::fail('No dump of kind "x".'));

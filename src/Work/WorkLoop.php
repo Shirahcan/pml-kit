@@ -91,7 +91,16 @@ final class WorkLoop
             $name = is_array($need) ? (string) ($need['tool'] ?? '') : '';
             $input = is_array($need) && is_array($need['input'] ?? null) ? $need['input'] : [];
             $why = is_array($need) ? trim((string) ($need['why'] ?? '')) : '';
+            if ($name === '' && $input === []) {
+                continue; // an empty entry asks for nothing (2026-12-05: 4 times in 3 sessions, logged as a refusal)
+            }
             $tool = $tools[$name] ?? null;
+            if ($name === '') {
+                $host->append($id, ['type' => 'refused', 'tool' => '', 'summary' => 'A need named no tool. Name one of: '
+                    .implode(', ', array_keys(array_filter($tools, fn ($t) => $ctx->allows($t)))).'.', 'data' => ['input' => $input]]);
+
+                continue;
+            }
             if ($tool === null || ! $ctx->allows($tool)) {
                 $host->append($id, ['type' => 'refused', 'tool' => $name, 'summary' => $tool === null
                     ? "There is no tool called \"{$name}\"."
