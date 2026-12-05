@@ -35,21 +35,12 @@ final class WorkLogTest extends TestCase
         $this->assertSame(['seq' => 1, 'type' => 'say', 'summary' => 'hi'], WorkLog::compact([['seq' => 1, 'type' => 'say', 'summary' => 'hi']])[0], 'a step with no data is untouched');
     }
 
-    public function test_a_code_read_is_whole_while_recent_then_shown_by_its_handle(): void
+    public function test_a_code_read_is_never_whole_in_the_log(): void
     {
-        $read = fn (int $seq) => ['seq' => $seq, 'type' => 'result', 'tool' => 'read_source', 'data' => ['path' => 'a.tsx', 'record_kind' => 'source', 'record' => ['code' => "40: the first box takes the whole code {$seq}"]]];
-        $log = [$read(1), ['seq' => 2, 'type' => 'say'], ['seq' => 3, 'type' => 'say'], ['seq' => 4, 'type' => 'say'], $read(5)];
-        $out = WorkLog::compact($log, 4);
+        $out = WorkLog::compact([['seq' => 5, 'type' => 'result', 'data' => ['record_kind' => 'source', 'record' => ['code' => 'the whole code']]]]);
 
-        $this->assertStringNotContainsString('the whole code 1', $out[0]['data'], 'an older read shows only its handle');
-        $this->assertStringContainsString('source #1', $out[0]['data']);
-        $this->assertStringContainsString('the whole code 5', $out[4]['data'], 'a recent read is used at once');
-        $this->assertStringContainsString('source #5', $out[4]['data'], 'and carries the handle to cite it by');
-
-        $long = ['seq' => 9, 'type' => 'result', 'data' => ['record_kind' => 'source', 'record' => ['code' => str_repeat('y', 30000).' LAST LINE']]];
-        $whole = WorkLog::compact([$long], 4, 20000)[0]['data'];
-        $this->assertStringContainsString('LAST LINE', $whole, 'a recent code read is never cut');
-        $this->assertStringStartsWith('{"handle":"source #9"', $whole, 'its handle comes first');
+        $this->assertStringNotContainsString('the whole code', $out[0]['data']);
+        $this->assertStringContainsString('source #5', $out[0]['data']);
     }
 
     public function test_a_page_record_is_never_whole_even_when_recent(): void

@@ -11,16 +11,12 @@ namespace Shirahcan\Pml\Work;
  * Before this, one session's log reached 314 steps (~700 000 characters) and every older page read was cut to its first
  * 3 000 characters, so the model lost the buttons it had read and read the same page again (14 times in one session).
  *
- * A record has a kind (`record_kind`, default `page`), which names its handle: a code read is `source #<seq>`. A kind
- * listed in SHOWN_WHILE_RECENT is shown whole while it is one of the recent steps (the model reads it at once, without
- * spending a call to open what it just asked for), then by handle like any record (owner 2026-12-05: each read is its own
- * record, fed to the task that asks for it).
+ * A record has a kind (`record_kind`, default `page`), which names its handle (`source #<seq>`). A record is never shown
+ * whole in the log (0.48.0, owner 2026-12-05): on the memory path a resource is read chunk by chunk into the working
+ * memory, and the log only says what was read.
  */
 final class WorkLog
 {
-    /** Record kinds shown whole while recent: a code read is asked for to be used at once. */
-    public const SHOWN_WHILE_RECENT = ['source'];
-
     /**
      * @param  list<array{seq: int, type: string, tool?: ?string, summary?: ?string, data?: mixed}>  $log
      * @return list<array<string, mixed>>
@@ -31,25 +27,18 @@ final class WorkLog
         $out = [];
         foreach (array_values($log) as $i => $step) {
             $data = $step['data'] ?? null;
-            $whole = false;
             if (is_array($data) && array_key_exists('record', $data)) {
                 $kind = (string) ($data['record_kind'] ?? 'page');
                 $handle = (string) ($data['handle'] ?? self::handle((int) $step['seq'], $kind));
                 $kept = $data;
-                if ($i >= $recentFrom && in_array($kind, self::SHOWN_WHILE_RECENT, true)) {
-                    // Handle first, and never cut: the tool already bounds a read (a code read is at most 250 lines).
-                    $kept = ['handle' => $handle] + $kept;
-                    $whole = true;
-                } else {
-                    unset($kept['record']);
-                    $kept['record'] = ['handle' => $handle, 'kept_whole' => 'open it by its handle when you need what it holds'];
-                }
+                unset($kept['record']);
+                $kept['record'] = ['handle' => $handle, 'kept_whole' => 'open it by its handle when you need what it holds'];
                 $data = $kept;
             }
             if ($data !== null) {
                 $text = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
                 $max = $i >= $recentFrom ? $recentChars : $olderChars;
-                $data = ! $whole && mb_strlen((string) $text) > $max ? mb_substr((string) $text, 0, $max).' ...(cut)' : $text;
+                $data = mb_strlen((string) $text) > $max ? mb_substr((string) $text, 0, $max).' ...(cut)' : $text;
             }
             $out[] = $data === null ? $step : ['data' => $data] + $step;
         }
