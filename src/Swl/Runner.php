@@ -3,12 +3,16 @@
 namespace Shirahcan\Pml\Swl;
 
 /**
- * Runs one SWL program as the signed-in person, over a product's {@see Host} (disposable helpers 02b).
+ * Runs one SWL program as the signed-in person, over a product's {@see Host} (disposable helpers 02b, 02c).
  *
  * Everything happens in ONE transaction the host opens: a `dry` run always rolls back (and sends nothing), so its
  * steps are what the confirm card shows; a `live` run commits only when nothing threw, and only then are the held
  * notifications sent. Any fault, a refused permission, or a cap ends the run with every change rolled back and its
  * steps marked so. The caps ({@see Limits}) bound steps, time, loop iterations, rows read and call depth.
+ *
+ * A helper program opens with its field declarations ({@see Inputs}). They run first, the posted values are checked
+ * against them ({@see Validation}), and any failure returns `fieldErrors` ({field: message}) with nothing run; only
+ * then does the rest of the program run, with `input.<name>` the checked, typed values.
  */
 final class Runner
 {
@@ -27,27 +31,33 @@ final class Runner
     {
         $limits ??= new Limits;
         $state = new RunState($limits);
-        $globals = new HostGlobals($host, $state);
-        $evaluator = new Evaluator(now: $host->today(), limits: $limits);
-        $evaluator->records = fn (PslRecord $record, string $name) => $globals->member($record, $name);
+        $outcome = ['value' => null, 'error' => null, 'exception' => null, 'fieldErrors' => []];
 
-        $outcome = ['value' => null, 'error' => null, 'exception' => null];
-        try {
-            $host->transaction(function () use ($evaluator, $program, $globals, $inputs, &$outcome) {
-                $result = $evaluator->run($program, Stdlib::globals() + $globals->globals($inputs));
-                if (! $result['ok']) {
-                    $outcome['error'] = $result['diagnostics'][0];
+        self::inTransaction($host, $mode === self::LIVE, $outcome, function () use ($program, $host, $inputs, $limits, $state, &$outcome) {
+            [$evaluator, $env, $recorder] = self::prepare($host, $limits, $state);
+            [$declarations, $rest] = Inputs::split($program['body']);
+            self::must($evaluator->runIn($declarations, $env), $outcome);
+
+            $specs = Inputs::collect($recorder);
+            if ($specs === []) {
+                $env->assign('input', Swl::fromPhp($inputs === [] ? new \stdClass : $inputs)); // a program with no declared fields
+            } else {
+                try {
+                    $checked = Validation::check($specs, $inputs, $host, $evaluator);
+                } catch (SwlFault $e) {
+                    self::must(['ok' => false, 'value' => null, 'diagnostics' => [$e->diagnostic()]], $outcome);
+                }
+                if ($checked['errors'] !== []) {
+                    $outcome['fieldErrors'] = $checked['errors'];
+                    $outcome['error'] = ['code' => 'invalid', 'message' => 'Some answers need fixing.', 'line' => 0, 'col' => 0];
                     throw new RunFailed;
                 }
-                $outcome['value'] = Swl::toPhp($result['value']);
-            }, $mode === self::LIVE);
-        } catch (RunFailed) {
-            // the transaction rolled back; the reason is in $outcome['error']
-        } catch (\Throwable $e) {
-            // Not a PSL fault: the host or the database failed. The product reports $e; the person sees a plain line.
-            $outcome['error'] = ['code' => 'host-error', 'message' => 'Something went wrong on the server, and nothing was changed.', 'line' => 0, 'col' => 0];
-            $outcome['exception'] = $e instanceof HostFailure ? ($e->getPrevious() ?? $e) : $e;
-        }
+                $env->assign('input', new PslMap($checked['values']));
+            }
+
+            $result = self::must($evaluator->runIn($rest, $env), $outcome);
+            $outcome['value'] = Swl::toPhp($result['value']);
+        });
 
         $ok = $outcome['error'] === null;
         if (! $ok && $mode === self::LIVE) {
@@ -68,8 +78,69 @@ final class Runner
             'changes' => $state->changes,
             'notifications' => array_map(fn ($n) => ['to' => $n['person']->id, 'template' => $n['template'], 'data' => $n['data']], $state->notifications),
             'error' => $outcome['error'],
-            'fieldErrors' => [],
+            'fieldErrors' => $outcome['fieldErrors'],
             'exception' => $outcome['exception'],
         ];
+    }
+
+    /**
+     * The helper's fields, for the page (04a): its declarations run in a transaction that always rolls back.
+     *
+     * @return array{ok: bool, fields: list<array<string, mixed>>, error: ?array<string, mixed>, exception: ?\Throwable}
+     */
+    public static function declare(array $program, Host $host, ?Limits $limits = null): array
+    {
+        $outcome = ['value' => null, 'error' => null, 'exception' => null, 'fieldErrors' => []];
+        $fields = [];
+        self::inTransaction($host, false, $outcome, function () use ($program, $host, $limits, &$outcome, &$fields) {
+            [$evaluator, $env, $recorder] = self::prepare($host, $limits ?? new Limits, new RunState($limits ?? new Limits));
+            self::must($evaluator->runIn(Inputs::split($program['body'])[0], $env), $outcome);
+            $fields = array_map(fn (InputSpec $s) => $s->export(), Inputs::collect($recorder));
+        });
+
+        return ['ok' => $outcome['error'] === null, 'fields' => $fields, 'error' => $outcome['error'], 'exception' => $outcome['exception']];
+    }
+
+    /** @return array{0: Evaluator, 1: Environment, 2: PslMap} the evaluator, the run's scope, and the `input` recorder */
+    private static function prepare(Host $host, Limits $limits, RunState $state): array
+    {
+        $globals = new HostGlobals($host, $state);
+        $evaluator = new Evaluator(now: $host->today(), limits: $limits);
+        $evaluator->records = fn (PslRecord $record, string $name) => $globals->member($record, $name);
+        $env = new Environment;
+        $recorder = new PslMap;
+        foreach (Stdlib::globals() + $globals->globals() + Inputs::globals() + ['input' => $recorder] as $name => $value) {
+            $env->define((string) $name, $value, false);
+        }
+        $evaluator->start();
+
+        return [$evaluator, $env, $recorder];
+    }
+
+    /** A failed part of the run ends it: its reason (and the field it names, if any) goes into the outcome. */
+    private static function must(array $result, array &$outcome): array
+    {
+        if (! $result['ok']) {
+            $outcome['error'] = $result['diagnostics'][0];
+            if (isset($outcome['error']['field'])) {
+                $outcome['fieldErrors'][$outcome['error']['field']] = $outcome['error']['message'];
+            }
+            throw new RunFailed;
+        }
+
+        return $result;
+    }
+
+    private static function inTransaction(Host $host, bool $commit, array &$outcome, \Closure $work): void
+    {
+        try {
+            $host->transaction($work, $commit);
+        } catch (RunFailed) {
+            // the transaction rolled back; the reason is in $outcome['error']
+        } catch (\Throwable $e) {
+            // Not a PSL fault: the host or the database failed. The product reports it; the person sees a plain line.
+            $outcome['error'] = ['code' => 'host-error', 'message' => 'Something went wrong on the server, and nothing was changed.', 'line' => 0, 'col' => 0];
+            $outcome['exception'] = $e instanceof HostFailure ? ($e->getPrevious() ?? $e) : $e;
+        }
     }
 }

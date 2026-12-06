@@ -56,13 +56,32 @@ final class Evaluator
         foreach ($globals as $name => $value) {
             $env->define((string) $name, $value, false);
         }
+        $this->start();
+
+        return $this->runIn($program['body'], $env);
+    }
+
+    /** Begin a run: the counters behind the caps start from zero. */
+    public function start(): void
+    {
         $this->steps = 0;
         $this->iterations = 0;
         $this->depth = 0;
         $this->startedAt = microtime(true);
         $this->budget = $this->limits?->steps ?? $this->maxSteps;
+    }
+
+    /**
+     * Run statements in an existing environment, within the current run's caps: a helper's declarations and then the
+     * rest of its program share one scope (02c).
+     *
+     * @param  list<array<string, mixed>>  $body
+     * @return array{ok: bool, value: mixed, diagnostics: list<array<string, mixed>>}
+     */
+    public function runIn(array $body, Environment $env): array
+    {
         try {
-            $signal = $this->execBody($program['body'], $env);
+            $signal = $this->execBody($body, $env);
 
             return ['ok' => true, 'value' => $signal['kind'] === 'return' ? $signal['value'] : null, 'diagnostics' => []];
         } catch (SwlFault $e) {

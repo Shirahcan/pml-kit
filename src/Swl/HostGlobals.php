@@ -14,7 +14,7 @@ namespace Shirahcan\Pml\Swl;
  *   actions.<name>(...)         a registered domain action (its own policy)
  *   notify(person, template, data)   held until a live run commits; never sent by a dry run
  *   ui.say / ui.table / ui.list, ask(form)   what the page shows next
- *   today(), money.format(amount, currency), input
+ *   today(), money.format(amount, currency)        (`input` and the field types are the Runner's, see Inputs)
  *
  * Every read and write records ONE plain step through Host::describe (owner 2026-12-06: natives report themselves),
  * so the dry run's confirm card and the live run's receipt list what happened in the product's words.
@@ -25,11 +25,8 @@ final class HostGlobals
 
     public function __construct(private readonly Host $host, private readonly RunState $state) {}
 
-    /**
-     * @param  array<string, mixed>  $inputs  the posted form values (plain PHP)
-     * @return array<string, mixed> PSL globals by name
-     */
-    public function globals(array $inputs): array
+    /** @return array<string, mixed> PSL globals by name (`input` is the Runner's: the declarations, then the checked values) */
+    public function globals(): array
     {
         $db = new PslMap;
         foreach ($this->host->models() as $model) {
@@ -73,7 +70,6 @@ final class HostGlobals
             'money' => new PslMap([
                 'format' => $this->native('money.format', 2, fn ($a) => $a[0] instanceof Decimal && is_string($a[1]) ? $this->host->formatMoney($a[0], $a[1]) : null),
             ]),
-            'input' => Swl::fromPhp($inputs === [] ? new \stdClass : $inputs),
         ];
     }
 

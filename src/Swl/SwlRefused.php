@@ -8,8 +8,10 @@ namespace Shirahcan\Pml\Swl;
  */
 final class SwlRefused extends SwlFault
 {
-    public function __construct(string $message, int $line = 0, int $col = 0)
+    /** `$field`: the helper field the refusal is about ("This file is password-protected" under the file), if any. */
+    public function __construct(string $message, ?string $field = null, int $line = 0, int $col = 0)
     {
         parent::__construct('refused', $message, $line, $col);
+        $this->field = $field;
     }
 }
