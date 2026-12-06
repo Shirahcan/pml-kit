@@ -26,6 +26,8 @@ final class EmailProfile
         'heading', 'text', 'p', 'rich_text', 'span', 'strong', 'emphasis', 'small', 'mark', 'link', 'br', 'code',
         'list', 'list_item', 'blockquote', 'table', 'row', 'cell',
         'divider', 'spacer', 'image', 'button', 'callout', 'pre',
+        // A standard part (header, sign-off, footer) held in place: linked to the product's part, or a customised copy.
+        EmailParts::ELEMENT,
     ];
 
     /** The style keys a mail client honours, as tables and inline styles. */
@@ -113,6 +115,10 @@ final class EmailProfile
 
             $found = [...$found, ...self::elementRules($element, (array) ($node['props'] ?? []), $where)];
 
+            if ($element === EmailParts::ELEMENT) {
+                $found = [...$found, ...self::partRules($node, $parent, $where)];
+            }
+
             if (($nesting = self::nesting($parent, $element)) !== null) {
                 $found[] = self::finding('nesting', $where, $nesting);
             }
@@ -128,14 +134,18 @@ final class EmailProfile
     /**
      * The `{{variable}}` names the design uses, in order of first use, from every text, prop and link.
      *
+     * Standard parts count as what they draw: pass the product's parts so a linked footer's `{{unsubscribe_url}}` is
+     * counted (a design that removed its footer then does not carry it).
+     *
      * @param  list<array<string, mixed>>  $nodes
+     * @param  array<string, array{role?: string, nodes?: list<array<string, mixed>>}>  $parts
      * @return list<string>
      */
-    public static function variables(array $nodes): array
+    public static function variables(array $nodes, array $parts = []): array
     {
         $names = [];
         // A comment's words are the author's notes, never sent, so a {{name}} written in one is not a variable to fill.
-        $sent = self::withoutComments($nodes);
+        $sent = self::withoutComments(EmailParts::has($nodes) ? EmailParts::expand($nodes, $parts) : $nodes);
         array_walk_recursive($sent, function ($value) use (&$names): void {
             if (is_string($value) && preg_match_all('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', $value, $m) > 0) {
                 foreach ($m[1] as $name) {
@@ -221,6 +231,37 @@ final class EmailProfile
 
         if ($element === 'link' && ! self::reachable((string) ($props['href'] ?? ''), allowMail: true)) {
             $found[] = self::finding('link', $where, 'A link in an email needs a full web address, a mailto: or a {{variable}}.');
+        }
+
+        return $found;
+    }
+
+    /**
+     * A standard part sits at the top of the email (it is a row of the email, never inside a block), names the part it
+     * stands for, and either follows that part (linked, no words of its own) or carries its own customised words.
+     *
+     * @param  array<string, mixed>  $node
+     * @return list<array{code: string, at: string, text: string}>
+     */
+    private static function partRules(array $node, ?string $parent, string $where): array
+    {
+        $found = [];
+        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+
+        if ($parent !== null) {
+            $found[] = self::finding('part', $where, 'A standard part (header, sign-off or footer) sits at the top level of the email, not inside a '.$parent.'.');
+        }
+
+        if (trim((string) ($node['props']['ref'] ?? '')) === '') {
+            $found[] = self::finding('part', $where, 'A standard part needs to say which part it is (its ref).');
+        }
+
+        if (EmailParts::isLinked($node) && $children !== []) {
+            $found[] = self::finding('part', $where, 'A linked standard part shows the standard words, so it cannot hold its own. Customise it for this email to change them.');
+        }
+
+        if (! EmailParts::isLinked($node) && $children === []) {
+            $found[] = self::finding('part', $where, 'A customised part is empty. Remove it, or go back to the standard part.');
         }
 
         return $found;

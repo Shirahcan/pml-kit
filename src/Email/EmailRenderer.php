@@ -24,18 +24,51 @@ final class EmailRenderer
      * @param  list<array<string, mixed>>  $header  the product's standard header partial
      * @param  list<array<string, mixed>>  $footer  the product's standard footer partial
      * @param  array<string, scalar|null>  $values
+     * @param  array<string, array{role?: string, nodes?: list<array<string, mixed>>}>  $parts  the product's standard
+     *                                                                                          parts, for a design that holds them in place ({@see EmailParts}); such a design
+     *                                                                                          decides its own header and footer, so `$header`, `$footer` and `chrome` are not used
      */
-    public function render(array $nodes, EmailBrand $brand, array $config = [], array $header = [], array $footer = [], array $values = []): string
+    public function render(array $nodes, EmailBrand $brand, array $config = [], array $header = [], array $footer = [], array $values = [], array $parts = []): string
     {
         $style = new EmailStyle($brand);
         $blocks = new EmailBlocks($style);
         $chrome = ($config['chrome'] ?? 'standard') !== 'none';
         $strip = ($config['missing'] ?? 'strip') !== 'keep';
+
+        if (EmailParts::has($nodes)) {
+            $rows = '';
+            foreach (EmailParts::rows($nodes, $parts) as $row) {
+                $rows .= $this->row($row['role'], $blocks->blocks(EmailValues::fillTree($row['nodes'], $values, $strip)), $style);
+            }
+
+            return $this->page($rows, $brand, $config, $values, $strip, $style);
+        }
+
         [$nodes, $header, $footer] = [EmailValues::fillTree($nodes, $values, $strip), EmailValues::fillTree($header, $values, $strip), EmailValues::fillTree($footer, $values, $strip)];
 
-        $body = '<tr><td class="pml-email-body" style="padding:32px 32px 16px">'.$blocks->blocks($nodes).'</td></tr>';
-        $top = $chrome && $header !== [] ? '<tr><td class="pml-email-header" style="padding:24px 32px 0">'.$blocks->blocks($header).'</td></tr>' : '';
-        $bottom = $chrome && $footer !== [] ? '<tr><td class="pml-email-footer" style="padding:16px 32px 28px;border-top:1px solid '.$style->color('border').'">'.$blocks->blocks($footer).'</td></tr>' : '';
+        $body = $this->row('body', $blocks->blocks($nodes), $style);
+        $top = $chrome && $header !== [] ? $this->row(EmailParts::ROLE_HEADER, $blocks->blocks($header), $style) : '';
+        $bottom = $chrome && $footer !== [] ? $this->row(EmailParts::ROLE_FOOTER, $blocks->blocks($footer), $style) : '';
+
+        return $this->page($top.$body.$bottom, $brand, $config, $values, $strip, $style);
+    }
+
+    /** One row of the card: the header, a body or the footer, each with the padding it has always had. */
+    private function row(string $role, string $html, EmailStyle $style): string
+    {
+        return match ($role) {
+            EmailParts::ROLE_HEADER => '<tr><td class="pml-email-header" style="padding:24px 32px 0">'.$html.'</td></tr>',
+            EmailParts::ROLE_FOOTER => '<tr><td class="pml-email-footer" style="padding:16px 32px 28px;border-top:1px solid '.$style->color('border').'">'.$html.'</td></tr>',
+            default => '<tr><td class="pml-email-body" style="padding:32px 32px 16px">'.$html.'</td></tr>',
+        };
+    }
+
+    /**
+     * @param  array{chrome?: string, preheader?: string, subject?: string, missing?: string}  $config
+     * @param  array<string, scalar|null>  $values
+     */
+    private function page(string $rows, EmailBrand $brand, array $config, array $values, bool $strip, EmailStyle $style): string
+    {
 
         $html = '<!DOCTYPE html><html lang="en">'.EmailHead::head((string) ($config['subject'] ?? $brand->productName()), $style)
             .'<body style="margin:0;padding:0;background-color:'.$style->color('page').'">'
@@ -43,7 +76,7 @@ final class EmailRenderer
             .'<table role="presentation" class="pml-email-page" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:'.$style->color('page').'"><tr><td align="center" style="padding:24px 12px">'
             .EmailHead::outlookOpen(self::WIDTH)
             .'<table role="presentation" class="pml-email-card" width="'.self::WIDTH.'" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:'.self::WIDTH.'px;background-color:'.$style->color('card').';border-radius:16px">'
-            .$top.$body.$bottom
+            .$rows
             .'</table>'.EmailHead::outlookClose().'</td></tr></table></body></html>';
 
         return EmailValues::fillPrepared($html, $values, $strip);
@@ -56,9 +89,16 @@ final class EmailRenderer
      * @param  list<array<string, mixed>>  $header
      * @param  list<array<string, mixed>>  $footer
      * @param  array<string, scalar|null>  $values
+     * @param  array<string, array{role?: string, nodes?: list<array<string, mixed>>}>  $parts  as for {@see render()}
      */
-    public function text(array $nodes, array $config = [], array $header = [], array $footer = [], array $values = []): string
+    public function text(array $nodes, array $config = [], array $header = [], array $footer = [], array $values = [], array $parts = []): string
     {
+        // A design holding its parts reads in its own order; every block is already separated by a blank line, so the
+        // standard order reads exactly as the same design with chrome passed separately.
+        if (EmailParts::has($nodes)) {
+            return (new EmailPlainText())->text(EmailParts::expand($nodes, $parts), ['chrome' => 'none'] + $config, [], [], $values);
+        }
+
         return (new EmailPlainText())->text($nodes, $config, $header, $footer, $values);
     }
 }
