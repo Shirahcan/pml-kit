@@ -23,7 +23,7 @@ final class HostGlobals
 {
     public const DEFAULT_LIMIT = 100;
 
-    public function __construct(private readonly Host $host, private readonly RunState $state) {}
+    public function __construct(private readonly Host $host, private readonly RunState $state, private readonly bool $dry = true) {}
 
     /** @return array<string, mixed> PSL globals by name (`input` is the Runner's: the declarations, then the checked values) */
     public function globals(): array
@@ -47,8 +47,9 @@ final class HostGlobals
         }
         $actions = new PslMap;
         foreach ($this->host->actions() as $name) {
-            $actions->entries[$name] = $this->native("actions.{$name}", null, fn ($a) => $this->step('action', $name, $a, function () use ($name, $a) {
-                $result = $this->host->action($name, array_map([Swl::class, 'toPhp'], $a));
+            // A dry run CHECKS an action and never runs it (Host::action): its line reads "Would ...".
+            $actions->entries[$name] = $this->native("actions.{$name}", null, fn ($a) => $this->step($this->dry ? 'check' : 'action', $name, $a, function () use ($name, $a) {
+                $result = $this->host->action($name, array_map([Swl::class, 'toPhp'], $a), $this->dry);
                 $this->state->changes[] = ['op' => 'action', 'name' => $name, 'args' => array_map([Swl::class, 'toPhp'], $a)];
 
                 return $result;

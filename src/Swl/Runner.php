@@ -33,8 +33,8 @@ final class Runner
         $state = new RunState($limits);
         $outcome = ['value' => null, 'error' => null, 'exception' => null, 'fieldErrors' => []];
 
-        self::inTransaction($host, $mode === self::LIVE, $outcome, function () use ($program, $host, $inputs, $limits, $state, &$outcome) {
-            [$evaluator, $env, $recorder] = self::prepare($host, $limits, $state);
+        self::inTransaction($host, $mode === self::LIVE, $outcome, function () use ($program, $host, $inputs, $limits, $state, $mode, &$outcome) {
+            [$evaluator, $env, $recorder] = self::prepare($host, $limits, $state, $mode !== self::LIVE);
             [$declarations, $rest] = Inputs::split($program['body']);
             self::must($evaluator->runIn($declarations, $env), $outcome);
 
@@ -93,7 +93,7 @@ final class Runner
         $outcome = ['value' => null, 'error' => null, 'exception' => null, 'fieldErrors' => []];
         $fields = [];
         self::inTransaction($host, false, $outcome, function () use ($program, $host, $limits, &$outcome, &$fields) {
-            [$evaluator, $env, $recorder] = self::prepare($host, $limits ?? new Limits, new RunState($limits ?? new Limits));
+            [$evaluator, $env, $recorder] = self::prepare($host, $limits ?? new Limits, new RunState($limits ?? new Limits), true);
             self::must($evaluator->runIn(Inputs::split($program['body'])[0], $env), $outcome);
             $fields = array_map(fn (InputSpec $s) => $s->export(), Inputs::collect($recorder));
         });
@@ -102,9 +102,9 @@ final class Runner
     }
 
     /** @return array{0: Evaluator, 1: Environment, 2: PslMap} the evaluator, the run's scope, and the `input` recorder */
-    private static function prepare(Host $host, Limits $limits, RunState $state): array
+    private static function prepare(Host $host, Limits $limits, RunState $state, bool $dry): array
     {
-        $globals = new HostGlobals($host, $state);
+        $globals = new HostGlobals($host, $state, $dry);
         $evaluator = new Evaluator(now: $host->today(), limits: $limits);
         $evaluator->records = fn (PslRecord $record, string $name) => $globals->member($record, $name);
         $env = new Environment;

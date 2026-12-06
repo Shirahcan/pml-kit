@@ -96,12 +96,19 @@ final class FakeHost implements Host
         return $this->record($record->model, $record->id);
     }
 
-    public function action(string $name, array $args): mixed
+    /** How many times an action really ran (a dry run must never). */
+    public int $ran = 0;
+
+    public function action(string $name, array $args, bool $dry): mixed
     {
         $case = $args[0];
         if (! $case instanceof PslRecord || $this->db['case'][$case->id]['owner'] !== 'u1') {
             throw new SwlRefused('Only the consultant on the case can reassign it.');
         }
+        if ($dry) {
+            return null; // checked, never done
+        }
+        $this->ran++;
         $this->db['case'][$case->id]['client'] = $args[1];
 
         return null;
@@ -140,6 +147,7 @@ final class FakeHost implements Host
             'find' => "Opened a {$name}",
             'update' => "Updated {$args[0]->label}",
             'action' => "Ran {$name}",
+            'check' => "Would {$name}",
             'notify' => "Emailed {$args[0]->label}",
             default => $op,
         };

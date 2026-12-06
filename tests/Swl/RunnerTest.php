@@ -80,6 +80,18 @@ try { c.update({fee: 1}) } catch (e) { ui.say("ignored") }', Runner::LIVE);
         $this->assertSame(['refused', "You can't change the fee here."], [$r['steps'][2]['outcome'], $r['steps'][2]['reason']]);
     }
 
+    public function test_a_dry_run_checks_an_action_and_never_runs_it(): void
+    {
+        $dry = $this->runSwl('actions.reassign(db.case.find("c1"), "p2")');
+        $this->assertTrue($dry['ok']);
+        $this->assertSame(0, $this->host->ran, 'a calendar or a payment is not undone by a rollback, so it never runs');
+        $this->assertSame('p1', $this->host->db['case']['c1']['client']);
+        $this->assertContains('Would reassign', array_column($dry['steps'], 'line'));
+
+        $refused = $this->runSwl('actions.reassign(db.case.find("c3"), "p2")');
+        $this->assertSame('Only the consultant on the case can reassign it.', $refused['error']['message'], 'the check still refuses');
+    }
+
     public function test_an_action_runs_its_own_policy(): void
     {
         $ok = $this->runSwl('actions.reassign(db.case.find("c1"), "p2")', Runner::LIVE);

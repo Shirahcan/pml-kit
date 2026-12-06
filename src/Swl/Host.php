@@ -54,11 +54,13 @@ interface Host
     public function update(PslRecord $record, array $fields): PslRecord;
 
     /**
-     * Run a registered domain action, which checks its own policy.
+     * Run a registered domain action, which checks its own policy. ⚠ With `$dry` (a dry run) the action must only
+     * CHECK (policy and preconditions, refusing as the live run would) and must NOT act: a rolled-back transaction
+     * does not undo a calendar, a payment, an email or a queued job. Its step is then described as op `check`.
      *
      * @param  list<mixed>  $args
      */
-    public function action(string $name, array $args): mixed;
+    public function action(string $name, array $args, bool $dry): mixed;
 
     /**
      * Send a registered notification. Called only AFTER a live run commits (never in a dry run, never before).
@@ -80,7 +82,7 @@ interface Host
      * The plain line a step shows the person (the dry run's confirm card, the live run's receipt), in the product's
      * words: "Found 3 open cases", "Reassigned the case to Maria Garcia". Never a class, a table, a method or an id.
      *
-     * @param  string  $op  query | find | update | action | notify
+     * @param  string  $op  query | find | update | action | check (an action in a dry run: "Would ...") | notify
      * @param  list<mixed>  $args
      */
     public function describe(string $op, string $name, array $args, mixed $result): string;
