@@ -6539,5 +6539,140 @@
         ],
         "line": 1,
         "col": 1
+    },
+    "unknown-member-deduced": {
+        "type": "Program",
+        "body": [
+            {
+                "type": "VarDecl",
+                "kind": "const",
+                "name": "xs",
+                "varType": null,
+                "init": {
+                    "type": "ListLit",
+                    "elements": [
+                        {
+                            "type": "NumberLit",
+                            "value": "1",
+                            "line": 1,
+                            "col": 13
+                        },
+                        {
+                            "type": "NumberLit",
+                            "value": "2",
+                            "line": 1,
+                            "col": 16
+                        }
+                    ],
+                    "line": 1,
+                    "col": 12
+                },
+                "line": 1,
+                "col": 1
+            },
+            {
+                "type": "VarDecl",
+                "kind": "const",
+                "name": "n",
+                "varType": null,
+                "init": {
+                    "type": "Member",
+                    "object": {
+                        "type": "Identifier",
+                        "name": "xs",
+                        "line": 2,
+                        "col": 11
+                    },
+                    "name": "lenght",
+                    "line": 2,
+                    "col": 11
+                },
+                "line": 2,
+                "col": 1
+            }
+        ],
+        "line": 1,
+        "col": 1
+    },
+    "map-members-never-deduced": {
+        "type": "Program",
+        "body": [
+            {
+                "type": "VarDecl",
+                "kind": "const",
+                "name": "m",
+                "varType": null,
+                "init": {
+                    "type": "MapLit",
+                    "entries": [
+                        {
+                            "key": "a",
+                            "value": {
+                                "type": "NumberLit",
+                                "value": "1",
+                                "line": 1,
+                                "col": 15
+                            }
+                        }
+                    ],
+                    "line": 1,
+                    "col": 11
+                },
+                "line": 1,
+                "col": 1
+            },
+            {
+                "type": "VarDecl",
+                "kind": "let",
+                "name": "s",
+                "varType": null,
+                "init": {
+                    "type": "StringLit",
+                    "value": "x",
+                    "line": 2,
+                    "col": 9
+                },
+                "line": 2,
+                "col": 1
+            },
+            {
+                "type": "Return",
+                "value": {
+                    "type": "ListLit",
+                    "elements": [
+                        {
+                            "type": "Member",
+                            "object": {
+                                "type": "Identifier",
+                                "name": "m",
+                                "line": 3,
+                                "col": 9
+                            },
+                            "name": "whatever",
+                            "line": 3,
+                            "col": 9
+                        },
+                        {
+                            "type": "Member",
+                            "object": {
+                                "type": "Identifier",
+                                "name": "s",
+                                "line": 3,
+                                "col": 21
+                            },
+                            "name": "nope",
+                            "line": 3,
+                            "col": 21
+                        }
+                    ],
+                    "line": 3,
+                    "col": 8
+                },
+                "line": 3,
+                "col": 1
+            }
+        ],
+        "line": 1,
+        "col": 1
     }
 }

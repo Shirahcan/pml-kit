@@ -24,6 +24,7 @@ use stdClass;
 class Analyzer
 {
     use AnalyzesModernSyntax;
+    use InfersTypes;
 
     private const KNOWN_TYPES = ['number', 'string', 'boolean', 'list', 'map', 'any'];
 
@@ -41,6 +42,7 @@ class Analyzer
     public function analyze(array $program, array $contextRoots = []): array
     {
         $this->diagnostics = [];
+        $this->fieldTypes = [];
 
         $global = $this->newScope(null);
 
@@ -119,7 +121,9 @@ class Analyzer
                 }
                 $this->checkType($node['varType'], $node['line'], $node['col']);
                 $this->checkVarInitType($node);
-                $this->declare($scope, $node['name'], $node['kind'] === 'const', $node['varType'] ?? 'any', $node['line'], $node['col'], false, null);
+                $declared = $this->declare($scope, $node['name'], $node['kind'] === 'const', $node['varType'] ?? 'any', $node['line'], $node['col'], false, null);
+                // A const keeps the type its value certainly has (05e); a let may change type, so it is never trusted.
+                $declared->inferred = $node['kind'] === 'const' && $node['init'] !== null ? $this->typeOf($node['init'], $scope) : null;
 
                 return false;
 
@@ -271,6 +275,7 @@ class Analyzer
                     return;
                 }
                 $this->walkExpr($node['object'], $scope); // `.name` is a property, not a variable
+                $this->checkValueMember($node, $scope);
 
                 return;
 
@@ -296,6 +301,7 @@ class Analyzer
 
             case 'Assign':
                 $this->walkAssign($node, $scope);
+                $this->noteFieldDeclaration($node);
 
                 return;
 
