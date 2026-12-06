@@ -50,6 +50,11 @@ final class FakeHost implements Host
         return ['reassign'];
     }
 
+    public function templates(): array
+    {
+        return ['case_reminder'];
+    }
+
     public function query(string $model, array $where, ?string $order, int $limit): array
     {
         $rows = array_filter($this->db[$model], function (array $row) use ($where) {

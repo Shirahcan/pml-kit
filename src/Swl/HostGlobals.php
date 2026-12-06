@@ -123,6 +123,10 @@ final class HostGlobals
         if (! ($a[0] ?? null) instanceof PslRecord || ! is_string($a[1] ?? null)) {
             throw new SwlFault('type-mismatch', 'notify() takes a person and a template name.');
         }
+        // Checked when queued, not when sent: a send happens after commit, where a refusal could no longer roll back.
+        if (! in_array($a[1], $this->host->templates(), true)) {
+            throw new SwlRefused("I can't send the \"{$a[1]}\" message from here.");
+        }
         $data = ($a[2] ?? null) instanceof PslMap ? Swl::toPhp($a[2]) : [];
         $this->state->notifications[] = ['person' => $a[0], 'template' => $a[1], 'data' => $data];
         $this->state->did($this->host->describe('notify', $a[1], [$a[0], $data], null));

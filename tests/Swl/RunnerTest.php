@@ -104,6 +104,11 @@ try { c.update({fee: 1}) } catch (e) { ui.say("ignored") }', Runner::LIVE);
         $live = $this->runSwl($source, Runner::LIVE);
         $this->assertSame([['to' => 'p1', 'template' => 'case_reminder']], $this->host->sent);
         $this->assertContains('Emailed Maria Garcia', array_column($live['steps'], 'line'));
+
+        $unknown = $this->runSwl('notify(me, "anything_goes", {})', Runner::LIVE);
+        $this->assertFalse($unknown['ok'], 'an unregistered template is refused when queued, before anything commits');
+        $this->assertSame('refused', $unknown['error']['code']);
+        $this->assertCount(1, $this->host->sent);
     }
 
     public function test_every_cap_stops_the_run_and_none_can_be_caught(): void

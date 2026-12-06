@@ -25,6 +25,9 @@ interface Host
     /** @return list<string> the domain actions a program may run (`actions.<name>()`) */
     public function actions(): array;
 
+    /** @return list<string> the notification templates a program may send (`notify(person, template, data)`) */
+    public function templates(): array;
+
     /**
      * Records of `$model` the person can see, matching `$where` (field => value, equality), at most `$limit`.
      *
