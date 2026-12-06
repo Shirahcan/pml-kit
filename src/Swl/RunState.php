@@ -24,9 +24,10 @@ final class RunState
 
     public function __construct(private readonly Limits $limits) {}
 
-    public function did(string $line): void
+    /** `$kept`: an action with an outside effect that already ran; a later failure cannot roll it back. */
+    public function did(string $line, bool $kept = false): void
     {
-        $this->steps[] = ['line' => $line, 'outcome' => 'done'];
+        $this->steps[] = ['line' => $line, 'outcome' => 'done'] + ($kept ? ['kept' => true] : []);
     }
 
     public function refused(string $line, string $reason): void
@@ -34,12 +35,12 @@ final class RunState
         $this->steps[] = ['line' => $line, 'outcome' => 'refused', 'reason' => $reason];
     }
 
-    /** A live run failed after these steps: nothing they did was kept. */
+    /** A live run failed after these steps: what they did was undone, except an action that already ran outside. */
     public function rolledBack(): void
     {
         foreach ($this->steps as &$step) {
             if ($step['outcome'] === 'done') {
-                $step['outcome'] = 'rolled back';
+                $step['outcome'] = ($step['kept'] ?? false) ? 'kept' : 'rolled back';
             }
         }
     }

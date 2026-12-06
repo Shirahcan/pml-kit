@@ -47,13 +47,20 @@ final class HostGlobals
         }
         $actions = new PslMap;
         foreach ($this->host->actions() as $name) {
-            // A dry run CHECKS an action and never runs it (Host::action): its line reads "Would ...".
-            $actions->entries[$name] = $this->native("actions.{$name}", null, fn ($a) => $this->step($this->dry ? 'check' : 'action', $name, $a, function () use ($name, $a) {
-                $result = $this->host->action($name, array_map([Swl::class, 'toPhp'], $a), $this->dry);
-                $this->state->changes[] = ['op' => 'action', 'name' => $name, 'args' => array_map([Swl::class, 'toPhp'], $a)];
+            // Where the program calls an action it is only CHECKED (Host::action dry). A dry run stops there ("Would
+            // ..."); a live run QUEUES it, and the Runner runs the queue after the program finished cleanly, just
+            // before the commit (owner 2026-12-06: act last, so nothing after an outside effect can fail and split it
+            // from the rolled-back database). The program therefore never sees an action's result.
+            $actions->entries[$name] = $this->native("actions.{$name}", null, function ($a) use ($name) {
+                $args = array_map([Swl::class, 'toPhp'], $a);
+                if ($this->dry) {
+                    return $this->step('check', $name, $a, fn () => $this->host->action($name, $args, true));
+                }
+                $this->guarded('check', $name, $a, fn () => $this->host->action($name, $args, true));
+                $this->queued[] = ['name' => $name, 'args' => $args, 'raw' => $a];
 
-                return $result;
-            }));
+                return null;
+            });
         }
 
         return [
@@ -142,11 +149,36 @@ final class HostGlobals
         return null;
     }
 
+    /** @var list<array{name: string, args: list<mixed>, raw: list<mixed>}> live actions waiting for the program to finish */
+    private array $queued = [];
+
+    /**
+     * Run the queued actions in order (a live run, after the program finished cleanly, inside the transaction). An
+     * action that ran is marked kept: if a later one fails, the database rolls back but an outside effect cannot.
+     */
+    public function runQueued(): void
+    {
+        foreach ($this->queued as $q) {
+            $this->step('action', $q['name'], $q['raw'], fn () => $this->host->action($q['name'], $q['args'], false), kept: true);
+            $this->state->changes[] = ['op' => 'action', 'name' => $q['name'], 'args' => $q['args']];
+        }
+        $this->queued = [];
+    }
+
     /** Run one host call and record its plain line: done, or refused with the host's reason (then the run ends). */
-    private function step(string $op, string $name, array $args, \Closure $call): mixed
+    private function step(string $op, string $name, array $args, \Closure $call, bool $kept = false): mixed
+    {
+        $result = $this->guarded($op, $name, $args, $call);
+        $this->state->did($this->host->describe($op, $name, $args, $result), $kept);
+
+        return $result;
+    }
+
+    /** A host call whose refusal is recorded as a refused step; no line when it passes (the caller decides). */
+    private function guarded(string $op, string $name, array $args, \Closure $call): mixed
     {
         try {
-            $result = $call();
+            return $call();
         } catch (SwlRefused $e) {
             $this->state->refused($this->host->describe($op, $name, $args, null), $e->getMessage());
             throw $e;
@@ -155,9 +187,6 @@ final class HostGlobals
         } catch (\Throwable $e) {
             throw new HostFailure($e);
         }
-        $this->state->did($this->host->describe($op, $name, $args, $result));
-
-        return $result;
     }
 
     private function native(string $name, ?int $arity, \Closure $impl): NativeFunction

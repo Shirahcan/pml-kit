@@ -92,6 +92,34 @@ try { c.update({fee: 1}) } catch (e) { ui.say("ignored") }', Runner::LIVE);
         $this->assertSame('Only the consultant on the case can reassign it.', $refused['error']['message'], 'the check still refuses');
     }
 
+    public function test_a_live_action_runs_last_so_a_failure_in_the_program_never_reaches_it(): void
+    {
+        $r = $this->runSwl('const result = actions.reassign(db.case.find("c1"), "p2")
+db.case.find("c1").update({status: "closed"})
+if (result != null) { ui.say("saw a result") }
+throw "Something later failed."', Runner::LIVE);
+
+        $this->assertFalse($r['ok']);
+        $this->assertSame(0, $this->host->ran, 'the action was only checked: the program failed before the queue ran');
+        $this->assertSame([], $r['stranded']);
+        $this->assertSame([], $r['ui'], 'a program never sees an action\'s result');
+    }
+
+    public function test_an_action_that_ran_before_a_later_one_failed_is_stranded_for_a_person(): void
+    {
+        $r = $this->runSwl('db.case.find("c1").update({status: "closed"})
+actions.reassign(db.case.find("c1"), "p2")
+actions.charge()', Runner::LIVE);
+
+        $this->assertFalse($r['ok']);
+        $this->assertSame('The card was declined.', $r['error']['message']);
+        $this->assertSame(1, $this->host->ran, 'the first action ran (an outside effect, not undone)');
+        $this->assertSame('open', $this->host->db['case']['c1']['status'], 'the database rolled back');
+        $this->assertSame([['line' => 'Ran reassign', 'outcome' => 'kept', 'kept' => true]], $r['stranded']);
+        // find, update, find (all undone), the reassign that ran (kept), the charge (refused)
+        $this->assertSame(['rolled back', 'rolled back', 'rolled back', 'kept', 'refused'], array_column($r['steps'], 'outcome'));
+    }
+
     public function test_an_action_runs_its_own_policy(): void
     {
         $ok = $this->runSwl('actions.reassign(db.case.find("c1"), "p2")', Runner::LIVE);

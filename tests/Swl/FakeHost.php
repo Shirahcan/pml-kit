@@ -47,7 +47,7 @@ final class FakeHost implements Host
 
     public function actions(): array
     {
-        return ['reassign'];
+        return ['reassign', 'charge'];
     }
 
     public function templates(): array
@@ -101,6 +101,14 @@ final class FakeHost implements Host
 
     public function action(string $name, array $args, bool $dry): mixed
     {
+        // `charge`: passes its check, then the outside service says no when it really runs.
+        if ($name === 'charge') {
+            if (! $dry) {
+                throw new SwlRefused('The card was declined.');
+            }
+
+            return null;
+        }
         $case = $args[0];
         if (! $case instanceof PslRecord || $this->db['case'][$case->id]['owner'] !== 'u1') {
             throw new SwlRefused('Only the consultant on the case can reassign it.');

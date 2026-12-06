@@ -25,7 +25,7 @@ final class Runner
      * @param  array<string, mixed>  $inputs  the posted form values (plain PHP)
      * @return array{ok: bool, mode: string, value: mixed, ui: list<array<string, mixed>>, steps: list<array<string, string>>,
      *               changes: list<array<string, mixed>>, notifications: list<array<string, mixed>>, error: ?array<string, mixed>,
-     *               fieldErrors: array<string, string>, exception: ?\Throwable}
+     *               fieldErrors: array<string, string>, exception: ?\Throwable, stranded: list<array<string, mixed>>}
      */
     public static function run(array $program, Host $host, array $inputs = [], string $mode = self::DRY, ?Limits $limits = null): array
     {
@@ -34,7 +34,7 @@ final class Runner
         $outcome = ['value' => null, 'error' => null, 'exception' => null, 'fieldErrors' => []];
 
         self::inTransaction($host, $mode === self::LIVE, $outcome, function () use ($program, $host, $inputs, $limits, $state, $mode, &$outcome) {
-            [$evaluator, $env, $recorder] = self::prepare($host, $limits, $state, $mode !== self::LIVE);
+            [$evaluator, $env, $recorder, $globals] = self::prepare($host, $limits, $state, $mode !== self::LIVE);
             [$declarations, $rest] = Inputs::split($program['body']);
             self::must($evaluator->runIn($declarations, $env), $outcome);
 
@@ -57,6 +57,13 @@ final class Runner
 
             $result = self::must($evaluator->runIn($rest, $env), $outcome);
             $outcome['value'] = Swl::toPhp($result['value']);
+
+            // Act last (owner 2026-12-06): the queued actions run only now, after the program finished cleanly.
+            try {
+                $globals->runQueued();
+            } catch (SwlFault $e) {
+                self::must(['ok' => false, 'value' => null, 'diagnostics' => [$e->diagnostic()]], $outcome);
+            }
         });
 
         $ok = $outcome['error'] === null;
@@ -80,6 +87,10 @@ final class Runner
             'error' => $outcome['error'],
             'fieldErrors' => $outcome['fieldErrors'],
             'exception' => $outcome['exception'],
+            // Actions that ran (an outside effect: a calendar, a payment) before a later one failed and the database
+            // rolled back: the outside world and the platform now disagree. The product MUST flag these for a person
+            // to resolve (owner 2026-12-06); they are never silent.
+            'stranded' => array_values(array_filter($state->steps, fn (array $s) => $s['outcome'] === 'kept')),
         ];
     }
 
@@ -101,7 +112,7 @@ final class Runner
         return ['ok' => $outcome['error'] === null, 'fields' => $fields, 'error' => $outcome['error'], 'exception' => $outcome['exception']];
     }
 
-    /** @return array{0: Evaluator, 1: Environment, 2: PslMap} the evaluator, the run's scope, and the `input` recorder */
+    /** @return array{0: Evaluator, 1: Environment, 2: PslMap, 3: HostGlobals} the evaluator, the run's scope, the `input` recorder, the host globals */
     private static function prepare(Host $host, Limits $limits, RunState $state, bool $dry): array
     {
         $globals = new HostGlobals($host, $state, $dry);
@@ -114,7 +125,7 @@ final class Runner
         }
         $evaluator->start();
 
-        return [$evaluator, $env, $recorder];
+        return [$evaluator, $env, $recorder, $globals];
     }
 
     /** A failed part of the run ends it: its reason (and the field it names, if any) goes into the outcome. */
