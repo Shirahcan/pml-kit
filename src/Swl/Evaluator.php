@@ -23,12 +23,23 @@ final class Evaluator
 
     private int $budget;
 
+    /** Loop iterations and call depth so far (02b caps; unlimited unless a {@see Limits} is given). */
+    private int $iterations = 0;
+
+    private int $depth = 0;
+
+    private float $startedAt = 0.0;
+
+    /** How `record.name` is read when a host is plugged in: fn (PslRecord, string): mixed (set by the Runner). */
+    public ?\Closure $records = null;
+
     /**
      * @param  ?string  $now  "today" as YYYY-MM-DD for the date natives, supplied by the caller (never a wall clock)
+     * @param  ?Limits  $limits  the server caps (02b); without them only the step budget applies, as in the browser
      */
-    public function __construct(private readonly int $maxSteps = 1_000_000, public readonly ?string $now = null)
+    public function __construct(private readonly int $maxSteps = 1_000_000, public readonly ?string $now = null, public readonly ?Limits $limits = null)
     {
-        $this->budget = $maxSteps;
+        $this->budget = $limits?->steps ?? $maxSteps;
     }
 
     /**
@@ -45,7 +56,10 @@ final class Evaluator
             $env->define((string) $name, $value, false);
         }
         $this->steps = 0;
-        $this->budget = $this->maxSteps;
+        $this->iterations = 0;
+        $this->depth = 0;
+        $this->startedAt = microtime(true);
+        $this->budget = $this->limits?->steps ?? $this->maxSteps;
         try {
             $signal = $this->execBody($program['body'], $env);
 
@@ -95,7 +109,7 @@ final class Evaluator
                 return self::NORMAL;
             case 'While':
                 while (Values::truthy($this->evalExpr($node['cond'], $env))) {
-                    $this->tick($node);
+                    $this->iterate($node);
                     $signal = $this->execBody($node['body']['body'], new Environment($env));
                     if ($signal['kind'] === 'break') {
                         break;
@@ -141,7 +155,7 @@ final class Evaluator
             throw $this->fail('not-iterable', 'Cannot loop over a '.Values::typeName($iterable).'.', $node);
         }
         foreach ($pairs as [$key, $item]) {
-            $this->tick($node);
+            $this->iterate($node);
             $loop = new Environment($env);
             $loop->define($node['itemVar'], $item, false);
             if ($node['keyVar'] !== null) {
@@ -287,6 +301,10 @@ final class Evaluator
         if ($obj instanceof PslMap) {
             return $obj->get($name);
         }
+        if ($obj instanceof PslRecord) {
+            // A field, `update`, or a relation: the host decides (HostGlobals::member); without one, fields only.
+            return $this->records !== null ? ($this->records)($obj, $name) : ($obj->fields[$name] ?? null);
+        }
 
         throw $this->fail('type-mismatch', "Cannot read property \"{$name}\" of a ".Values::typeName($obj).'.', $node);
     }
@@ -337,8 +355,8 @@ final class Evaluator
             $this->tick($node);
             try {
                 return ($callee->impl)($args, $this);
-            } catch (SwlFault $e) {
-                throw $e;
+            } catch (SwlFault|HostFailure $e) {
+                throw $e; // a PSL fault keeps its code; a host failure goes to the Runner to be reported
             } catch (\Throwable) {
                 throw $this->fail('native-error', "{$callee->name}() could not complete.", $node);
             }
@@ -347,9 +365,18 @@ final class Evaluator
             throw $this->fail('not-callable', 'You can only call a function; this is a '.Values::typeName($callee).'.', $node);
         }
         $this->tick($node);
-        $local = new Environment($callee->closure);
-        $this->bindParams($callee->params, $args, $local, $node);
-        $signal = $this->execBody($callee->body['body'], $local);
+        if ($this->limits !== null && ++$this->depth > $this->limits->depth) {
+            throw new SwlLimit('limit-depth', 'The script called itself too deeply and was stopped.', $node['line'] ?? 0, $node['col'] ?? 0);
+        }
+        try {
+            $local = new Environment($callee->closure);
+            $this->bindParams($callee->params, $args, $local, $node);
+            $signal = $this->execBody($callee->body['body'], $local);
+        } finally {
+            if ($this->limits !== null) {
+                $this->depth--;
+            }
+        }
 
         return $signal['kind'] === 'return' ? $signal['value'] : null;
     }
@@ -359,7 +386,20 @@ final class Evaluator
     public function tick(array $node): void
     {
         if (++$this->steps > $this->budget) {
-            throw new SwlFault('budget-exceeded', 'The script did too much work and was stopped.', $node['line'] ?? 0, $node['col'] ?? 0);
+            throw new SwlLimit('budget-exceeded', 'The script did too much work and was stopped.', $node['line'] ?? 0, $node['col'] ?? 0);
+        }
+        // Wall time is read every 512 steps (a clock read per step would cost more than the step).
+        if ($this->limits !== null && ($this->steps & 511) === 0 && (microtime(true) - $this->startedAt) * 1000 > $this->limits->wallMs) {
+            throw new SwlLimit('limit-time', 'The script ran too long and was stopped.', $node['line'] ?? 0, $node['col'] ?? 0);
+        }
+    }
+
+    /** One loop iteration: a step, and the loop-iteration cap across the whole run. */
+    public function iterate(array $node): void
+    {
+        $this->tick($node);
+        if ($this->limits !== null && ++$this->iterations > $this->limits->loopIterations) {
+            throw new SwlLimit('limit-loop', 'The script looped too many times and was stopped.', $node['line'] ?? 0, $node['col'] ?? 0);
         }
     }
 

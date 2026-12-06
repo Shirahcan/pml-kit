@@ -20,7 +20,7 @@ final class Values
             $v instanceof Decimal => ! $v->isZero(),
             $v instanceof PslList => $v->items !== [],
             $v instanceof PslMap => $v->entries !== [],
-            default => true,
+            default => true, // a function or a record
         };
     }
 
@@ -55,6 +55,10 @@ final class Values
             return true;
         }
 
+        if ($a instanceof PslRecord && $b instanceof PslRecord) {
+            return $a->model === $b->model && $a->id === $b->id; // the same row
+        }
+
         return $a === $b; // same scalar, or the same function / native
     }
 
@@ -67,6 +71,7 @@ final class Values
             $v instanceof Decimal => 'number',
             $v instanceof PslList => 'list',
             $v instanceof PslMap => 'map',
+            $v instanceof PslRecord => 'record',
             default => 'function',
         };
     }
@@ -82,6 +87,7 @@ final class Values
             $v instanceof PslList => '['.implode(', ', array_map([self::class, 'toString'], $v->items)).']',
             $v instanceof PslMap => '{'.implode(', ', array_map(
                 fn ($k) => $k.': '.self::toString($v->entries[$k]), array_map('strval', array_keys($v->entries)))).'}',
+            $v instanceof PslRecord => $v->label !== '' ? $v->label : $v->model,
             default => 'function',
         };
     }

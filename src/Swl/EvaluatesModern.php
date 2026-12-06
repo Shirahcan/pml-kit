@@ -265,7 +265,7 @@ trait EvaluatesModern
         try {
             $signal = $this->execBody($node['block']['body'], new Environment($env));
         } catch (SwlFault $e) {
-            if ($e->faultCode === 'budget-exceeded') {
+            if (self::uncatchable($e)) {
                 throw $e;
             }
             if ($node['handler'] === null) {
@@ -279,7 +279,7 @@ trait EvaluatesModern
                 try {
                     $signal = $this->execBody($node['handler']['body'], $catchEnv);
                 } catch (SwlFault $inner) {
-                    if ($node['finalizer'] === null || $inner->faultCode === 'budget-exceeded') {
+                    if ($node['finalizer'] === null || self::uncatchable($inner)) {
                         throw $inner;
                     }
                     $pending = $inner;
@@ -309,7 +309,7 @@ trait EvaluatesModern
             default => throw $this->fail('not-iterable', 'Cannot loop over a '.Values::typeName($v).'.', $node),
         };
         foreach ($items as $item) {
-            $this->tick($node);
+            $this->iterate($node);
             $loop = new Environment($env);
             $this->bindPattern($node['target'], $item, $loop, $node['kind'] === 'const');
             $signal = $this->execBody($node['body']['body'], new Environment($loop));
@@ -322,6 +322,15 @@ trait EvaluatesModern
         }
 
         return self::NORMAL;
+    }
+
+    /**
+     * A cap (the step budget included) or the host's refusal: a program's `try` never swallows these, so a helper
+     * cannot loop past a limit or carry on after a refused permission (the run rolls back instead).
+     */
+    private static function uncatchable(SwlFault $e): bool
+    {
+        return $e instanceof SwlLimit || $e instanceof SwlRefused;
     }
 
     /** What an uncaught `throw` says: a string as itself, a map's `message`, anything else written out. */

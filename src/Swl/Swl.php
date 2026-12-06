@@ -26,10 +26,27 @@ final class Swl
         return (new Evaluator($maxSteps ?? 1_000_000, $now))->run($program, $globals);
     }
 
+    /**
+     * A PSL value handed to the host as plain PHP: a number as its exact decimal string, a list or map as an array, a
+     * record as itself (the host knows it), a function as null.
+     */
+    public static function toPhp(mixed $v): mixed
+    {
+        return match (true) {
+            $v instanceof Decimal => $v->toString(),
+            $v instanceof PslList => array_map([self::class, 'toPhp'], $v->items),
+            $v instanceof PslMap => array_combine($v->keys(), array_map([self::class, 'toPhp'], array_values($v->entries))),
+            $v instanceof PslRecord, $v === null, is_bool($v), is_string($v) => $v,
+            default => null,
+        };
+    }
+
     /** A JSON-like PHP value as a PSL value: numbers become exact decimals, lists and maps become shared objects. */
     public static function fromPhp(mixed $v): mixed
     {
         return match (true) {
+            $v instanceof \stdClass => new PslMap(array_map([self::class, 'fromPhp'], get_object_vars($v))),
+            $v instanceof PslRecord, $v instanceof PslMap, $v instanceof PslList, $v instanceof Decimal => $v,
             $v === null, is_bool($v), is_string($v) => $v,
             is_int($v) => Decimal::int($v),
             is_float($v) => Decimal::fromString(rtrim(rtrim(sprintf('%.15F', $v), '0'), '.')),
