@@ -78,6 +78,17 @@ trait ParsesStatements
     {
         $kw = $this->advance();
         $kind = $kw->type === TokenType::Const ? 'const' : 'let';
+
+        // `const {a, b} = m;` / `let [x, y] = xs;` (helpers plan 01a): a pattern always needs a value.
+        if (in_array($this->peek()->type, [TokenType::LBrace, TokenType::LBracket], true)) {
+            $pattern = $this->bindingTarget();
+            $this->expect(TokenType::Assign, 'A destructuring declaration must be given a value ("= ...").');
+            $init = $this->expression();
+            $this->consumeStatementEnd();
+
+            return Ast::patternDecl($kind, $pattern, $init, $kw->line, $kw->col);
+        }
+
         $nameTok = $this->expect(TokenType::Ident, 'Expected a variable name.');
         $varType = $this->optionalTypeAnnotation();
 
@@ -133,18 +144,42 @@ trait ParsesStatements
             }
         }
 
+        foreach ($params as $k => $param) {
+            if (($param['rest'] ?? false) && $k !== count($params) - 1) {
+                throw new PslException('"...'.$param['name'].'" must be the last parameter.', $this->peek()->line, $this->peek()->col);
+            }
+        }
+
         $this->expect(TokenType::RParen, 'Expected ")" after the parameters.');
 
         return $params;
     }
 
-    /** @return array{name: string, paramType: string|null} */
+    /**
+     * `name`, `name: type`, `name = default`, `...rest`, or a destructuring pattern (helpers plan 01a). A plain
+     * parameter keeps its old `{name, paramType}` shape; the new forms add keys (see {@see ParsesModernExpressions}).
+     *
+     * @return array<string, mixed>
+     */
     private function parameter(): array
     {
-        $nameTok = $this->expect(TokenType::Ident, 'Expected a parameter name.');
-        $paramType = $this->optionalTypeAnnotation();
+        if ($this->peek()->type === TokenType::Ellipsis) {
+            $this->advance();
+            $nameTok = $this->expect(TokenType::Ident, 'Expected a parameter name after "...".');
 
-        return Ast::param($nameTok->lexeme, $paramType);
+            return Ast::param($nameTok->lexeme, null) + ['rest' => true];
+        }
+        if (in_array($this->peek()->type, [TokenType::LBrace, TokenType::LBracket], true)) {
+            $param = ['name' => null, 'paramType' => null, 'pattern' => $this->bindingTarget()];
+            $default = $this->optionalDefault();
+
+            return $default === null ? $param : $param + ['default' => $default];
+        }
+        $nameTok = $this->expect(TokenType::Ident, 'Expected a parameter name.');
+        $param = Ast::param($nameTok->lexeme, $this->optionalTypeAnnotation());
+        $default = $this->optionalDefault();
+
+        return $default === null ? $param : $param + ['default' => $default];
     }
 
     /** @return array<string, mixed> */

@@ -13,6 +13,7 @@ namespace Shirahcan\Pml\Psl;
  */
 class Parser
 {
+    use ParsesModernExpressions;
     use ParsesStatements;
 
     /** @var Token[] */
@@ -20,7 +21,9 @@ class Parser
 
     private int $pos = 0;
 
-    /** Left-associative binary levels, tightest last. Keyed by TokenType->value. */
+    /** Left-associative binary levels, tightest last. Keyed by TokenType->value. `??` sits below `||` (JS). */
+    private const NULLISH_OPS = ['NULLISH' => '??'];
+
     private const OR_OPS = ['OR' => '||'];
 
     private const AND_OPS = ['AND' => '&&'];
@@ -39,9 +42,10 @@ class Parser
      *
      * @return array<string, mixed>
      */
-    public function parseExpression(string $source): array
+    public function parseExpression(string $source, int $line = 1, int $col = 1): array
     {
-        $this->tokens = (new Lexer)->tokenize($source);
+        // $line/$col: where the source starts in a larger text (a template literal's `${...}`).
+        $this->tokens = (new Lexer)->tokenize($source, $line, $col);
         $this->pos = 0;
 
         $expr = $this->expression();
@@ -88,7 +92,7 @@ class Parser
     /** @return array<string, mixed> */
     private function ternary(): array
     {
-        $cond = $this->binaryLeft('logicalAnd', self::OR_OPS);
+        $cond = $this->binaryLeft('logicalOr', self::NULLISH_OPS);
 
         if ($this->peek()->type !== TokenType::Question) {
             return $cond;
@@ -120,6 +124,12 @@ class Parser
         }
 
         return $left;
+    }
+
+    /** @return array<string, mixed> */
+    private function logicalOr(): array
+    {
+        return $this->binaryLeft('logicalAnd', self::OR_OPS);
     }
 
     /** @return array<string, mixed> */
@@ -179,11 +189,30 @@ class Parser
     private function postfix(): array
     {
         $expr = $this->primary();
+        $optional = false; // a `?.` link anywhere in this chain wraps the whole chain in an OptionalChain
 
         while (true) {
             $t = $this->peek();
 
-            if ($t->type === TokenType::LParen) {
+            if ($t->type === TokenType::QuestionDot) {
+                $this->advance();
+                $optional = true;
+                $next = $this->peek();
+                if ($next->type === TokenType::LParen) {
+                    $this->advance();
+                    $args = $this->argumentList();
+                    $this->expect(TokenType::RParen, 'Expected ")" after the arguments.');
+                    $expr = Ast::optionalCall($expr, $args, $expr['line'], $expr['col']);
+                } elseif ($next->type === TokenType::LBracket) {
+                    $this->advance();
+                    $index = $this->expression();
+                    $this->expect(TokenType::RBracket, 'Expected "]" after the index.');
+                    $expr = Ast::optionalIndex($expr, $index, $expr['line'], $expr['col']);
+                } else {
+                    $name = $this->expect(TokenType::Ident, 'Expected a property name, "(" or "[" after "?.".');
+                    $expr = Ast::optionalMember($expr, $name->lexeme, $expr['line'], $expr['col']);
+                }
+            } elseif ($t->type === TokenType::LParen) {
                 $this->advance();
                 $args = $this->argumentList();
                 $this->expect(TokenType::RParen, 'Expected ")" after the arguments.');
@@ -200,6 +229,11 @@ class Parser
             } else {
                 break;
             }
+        }
+
+        if ($optional) {
+            // An OptionalChain is not an l-value, so `a?.b = 1` and `a?.b++` are refused below and by assignment().
+            $expr = Ast::optionalChain($expr, $expr['line'], $expr['col']);
         }
 
         // A postfix ++ / -- binds to the whole postfix chain (i++, obj.count++, xs[0]++).
@@ -225,31 +259,19 @@ class Parser
         }
     }
 
-    /** @return array<int, array<string, mixed>> */
-    private function argumentList(): array
-    {
-        $args = [];
-
-        if ($this->peek()->type === TokenType::RParen) {
-            return $args;
-        }
-
-        $args[] = $this->expression();
-
-        while ($this->peek()->type === TokenType::Comma) {
-            $this->advance();
-            $args[] = $this->expression();
-        }
-
-        return $args;
-    }
-
     /** @return array<string, mixed> */
     private function primary(): array
     {
         $t = $this->peek();
 
+        if ($this->isArrowAhead()) {
+            return $this->arrowFunction();
+        }
+
         switch ($t->type) {
+            case TokenType::Template:
+                return $this->templateLiteral();
+
             case TokenType::Number:
                 $this->advance();
 
@@ -303,73 +325,6 @@ class Parser
 
                 throw new PslException("Unexpected \"{$t->lexeme}\".", $t->line, $t->col);
         }
-    }
-
-    /** @return array<string, mixed> */
-    private function listLiteral(): array
-    {
-        $open = $this->advance(); // [
-        $elements = [];
-
-        if ($this->peek()->type !== TokenType::RBracket) {
-            $elements[] = $this->expression();
-
-            while ($this->peek()->type === TokenType::Comma) {
-                $this->advance();
-                if ($this->peek()->type === TokenType::RBracket) {
-                    break; // tolerate a trailing comma
-                }
-                $elements[] = $this->expression();
-            }
-        }
-
-        $this->expect(TokenType::RBracket, 'Expected "]" to close the list.');
-
-        return Ast::listLit($elements, $open->line, $open->col);
-    }
-
-    /** @return array<string, mixed> */
-    private function mapLiteral(): array
-    {
-        $open = $this->advance(); // {
-        $entries = [];
-
-        if ($this->peek()->type !== TokenType::RBrace) {
-            $entries[] = $this->mapEntry();
-
-            while ($this->peek()->type === TokenType::Comma) {
-                $this->advance();
-                if ($this->peek()->type === TokenType::RBrace) {
-                    break; // tolerate a trailing comma
-                }
-                $entries[] = $this->mapEntry();
-            }
-        }
-
-        $this->expect(TokenType::RBrace, 'Expected "}" to close the map.');
-
-        return Ast::mapLit($entries, $open->line, $open->col);
-    }
-
-    /** @return array{key: string, value: array<string, mixed>} */
-    private function mapEntry(): array
-    {
-        $keyToken = $this->peek();
-
-        if ($keyToken->type === TokenType::Ident) {
-            $this->advance();
-            $key = $keyToken->lexeme;
-        } elseif ($keyToken->type === TokenType::Str) {
-            $this->advance();
-            $key = $keyToken->value;
-        } else {
-            throw new PslException('A map key must be a name or a string.', $keyToken->line, $keyToken->col);
-        }
-
-        $this->expect(TokenType::Colon, 'Expected ":" after the map key.');
-        $value = $this->expression();
-
-        return ['key' => $key, 'value' => $value];
     }
 
     private function peek(): Token

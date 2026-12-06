@@ -55,6 +55,13 @@ enum TokenType: string
     case Bang = 'BANG';
     case Question = 'QUESTION';
     case Colon = 'COLON';
+    case Arrow = 'ARROW';
+    case QuestionDot = 'QUESTION_DOT';
+    case Nullish = 'NULLISH';
+    case Ellipsis = 'ELLIPSIS';
+
+    // A whole template literal: value = {quasis: string[], expressions: [{source, line, col}]}
+    case Template = 'TEMPLATE';
 
     // Punctuation
     case LParen = 'LPAREN';

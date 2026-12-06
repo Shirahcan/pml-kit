@@ -12,6 +12,8 @@ namespace Shirahcan\Pml\Psl;
  */
 class Lexer
 {
+    use ScansTemplates;
+
     private string $src = '';
 
     private int $len = 0;
@@ -55,6 +57,10 @@ class Lexer
         // greedy `count++` is one increment, never `count` `+` `+`.
         '++' => TokenType::PlusPlus,
         '--' => TokenType::MinusMinus,
+        // JS-like syntax (helpers plan 01a). `?.` never clashes with a ternary: a number cannot start with ".".
+        '=>' => TokenType::Arrow,
+        '?.' => TokenType::QuestionDot,
+        '??' => TokenType::Nullish,
     ];
 
     private const ONE_CHAR = [
@@ -83,13 +89,15 @@ class Lexer
     /**
      * @return Token[] always terminated by a single EOF token.
      */
-    public function tokenize(string $source): array
+    public function tokenize(string $source, int $line = 1, int $col = 1): array
     {
+        // $line/$col: where $source starts in a larger text (a template literal's `${...}` part), so every
+        // position the parser reports is the author's real one.
         $this->src = $source;
         $this->len = strlen($source);
         $this->i = 0;
-        $this->line = 1;
-        $this->col = 1;
+        $this->line = $line;
+        $this->col = $col;
 
         $tokens = [];
 
@@ -128,6 +136,18 @@ class Lexer
 
         if ($c === '"') {
             return $this->scanString($line, $col);
+        }
+
+        if ($c === '`') {
+            return $this->scanTemplate($line, $col);
+        }
+
+        if ($c === '.' && $this->peek(1) === '.' && $this->peek(2) === '.') {
+            $this->advance();
+            $this->advance();
+            $this->advance();
+
+            return new Token(TokenType::Ellipsis, '...', null, $line, $col);
         }
 
         return $this->scanOperator($line, $col);

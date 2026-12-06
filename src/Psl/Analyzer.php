@@ -22,6 +22,8 @@ use stdClass;
  */
 class Analyzer
 {
+    use AnalyzesModernSyntax;
+
     private const KNOWN_TYPES = ['number', 'string', 'boolean', 'list', 'map', 'any'];
 
     /** @var Diagnostic[] */
@@ -74,7 +76,7 @@ class Analyzer
         // Hoist function declarations so a forward reference is not a false "undefined".
         foreach ($stmts as $stmt) {
             if ($stmt['type'] === 'FuncDecl') {
-                $fn = $this->declare($scope, $stmt['name'], false, 'any', $stmt['line'], $stmt['col'], true, count($stmt['params']));
+                $fn = $this->declare($scope, $stmt['name'], false, 'any', $stmt['line'], $stmt['col'], true, $this->arityOf($stmt['params']));
                 $fn->used = true; // a named function definition is not "unused" noise
             }
         }
@@ -117,6 +119,12 @@ class Analyzer
                 $this->checkType($node['varType'], $node['line'], $node['col']);
                 $this->checkVarInitType($node);
                 $this->declare($scope, $node['name'], $node['kind'] === 'const', $node['varType'] ?? 'any', $node['line'], $node['col'], false, null);
+
+                return false;
+
+            case 'PatternDecl':
+                $this->walkExpr($node['init'], $scope);
+                $this->declarePattern($node['pattern'], $scope, $node['kind'] === 'const', false);
 
                 return false;
 
@@ -181,10 +189,7 @@ class Analyzer
     private function walkFunction(array $node, stdClass $scope): void
     {
         $fnScope = $this->newScope($scope);
-        foreach ($node['params'] as $param) {
-            $this->checkType($param['paramType'], $node['line'], $node['col']);
-            $this->declare($fnScope, $param['name'], false, $param['paramType'] ?? 'any', $node['line'], $node['col'], false, null)->used = true;
-        }
+        $this->walkParams($node['params'], $fnScope, $node);
         $this->checkType($node['returnType'], $node['line'], $node['col']);
         $this->walkScope($node['body']['body'], $fnScope);
     }
@@ -232,7 +237,7 @@ class Analyzer
 
             case 'MapLit':
                 foreach ($node['entries'] as $entry) {
-                    $this->walkExpr($entry['value'], $scope);
+                    $this->walkExpr($entry['spread'] ?? $entry['value'], $scope); // `...other` or `key: value`
                 }
 
                 return;
@@ -288,7 +293,9 @@ class Analyzer
                 return;
 
             default:
-                // literals: nothing to resolve
+                // the JS-like nodes (arrows, templates, ?. chains, spread), else a literal: nothing to resolve
+                $this->walkModernExpr($node, $scope);
+
                 return;
         }
     }
@@ -358,6 +365,9 @@ class Analyzer
      */
     private function checkArity(array $node, stdClass $scope): void
     {
+        if ($this->hasSpreadArgument($node)) {
+            return; // `f(...xs)`: the count is only known at run time
+        }
         $callee = $node['callee'];
 
         if ($callee['type'] === 'Member' && $this->isStdlibModuleRef($callee['object'], $scope)) {

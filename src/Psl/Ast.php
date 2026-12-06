@@ -226,4 +226,90 @@ final class Ast
     {
         return ['type' => 'Continue', 'line' => $line, 'col' => $col];
     }
+
+    // --- JS-like syntax (disposable helpers plan 01a). New node TYPES only: the shapes above are unchanged, so every
+    // AST compiled before this still reads the same. ---
+
+    /**
+     * `(a, b) => a + b` or `x => { ... }`. `expressionBody` says whether `body` is an expression (its value is the
+     * result) or a Block (it runs, and `return` gives the result).
+     *
+     * @param  array<int, array<string, mixed>>  $params  same shape as a function's parameters
+     * @param  array<string, mixed>  $body
+     */
+    public static function arrowFunc(array $params, array $body, bool $expressionBody, int $line, int $col): array
+    {
+        return ['type' => 'ArrowFunc', 'params' => array_values($params), 'body' => $body, 'expressionBody' => $expressionBody, 'line' => $line, 'col' => $col];
+    }
+
+    /**
+     * `` `a ${x} b` ``: the literal runs (`quasis`, one more than the expressions) around each expression.
+     *
+     * @param  array<int, string>  $quasis
+     * @param  array<int, array<string, mixed>>  $expressions
+     */
+    public static function template(array $quasis, array $expressions, int $line, int $col): array
+    {
+        return ['type' => 'Template', 'quasis' => array_values($quasis), 'expressions' => array_values($expressions), 'line' => $line, 'col' => $col];
+    }
+
+    /** `a?.b`: null when `a` is null (the whole chain then gives null; see {@see optionalChain}). */
+    public static function optionalMember(array $object, string $name, int $line, int $col): array
+    {
+        return ['type' => 'OptionalMember', 'object' => $object, 'name' => $name, 'line' => $line, 'col' => $col];
+    }
+
+    /** `a?.[i]` */
+    public static function optionalIndex(array $object, array $index, int $line, int $col): array
+    {
+        return ['type' => 'OptionalIndex', 'object' => $object, 'index' => $index, 'line' => $line, 'col' => $col];
+    }
+
+    /** `f?.(x)`: null when `f` is null. */
+    public static function optionalCall(array $callee, array $args, int $line, int $col): array
+    {
+        return ['type' => 'OptionalCall', 'callee' => $callee, 'args' => array_values($args), 'line' => $line, 'col' => $col];
+    }
+
+    /**
+     * Wraps a whole member/index/call chain that has at least one `?.` link: when a `?.` link meets null, the chain
+     * ends there and this node's value is null, so `a?.b.c` is null (not an error) when `a` is null, as in JS.
+     */
+    public static function optionalChain(array $expression, int $line, int $col): array
+    {
+        return ['type' => 'OptionalChain', 'expression' => $expression, 'line' => $line, 'col' => $col];
+    }
+
+    /** `...xs` inside a list literal or a call's arguments (in a map literal it is the entry `['spread' => node]`). */
+    public static function spread(array $argument, int $line, int $col): array
+    {
+        return ['type' => 'Spread', 'argument' => $argument, 'line' => $line, 'col' => $col];
+    }
+
+    /**
+     * `{a, b: c, d = 1, ...rest}` on the left of a declaration or as a parameter. Each property is
+     * `['key' => string, 'target' => Identifier|ObjectPattern|ArrayPattern, 'default' => node|null]`.
+     *
+     * @param  array<int, array<string, mixed>>  $properties
+     */
+    public static function objectPattern(array $properties, ?string $rest, int $line, int $col): array
+    {
+        return ['type' => 'ObjectPattern', 'properties' => array_values($properties), 'rest' => $rest, 'line' => $line, 'col' => $col];
+    }
+
+    /**
+     * `[x, , y = 2, ...more]`. Each element is null (a skipped slot) or `['target' => node, 'default' => node|null]`.
+     *
+     * @param  array<int, array<string, mixed>|null>  $elements
+     */
+    public static function arrayPattern(array $elements, ?string $rest, int $line, int $col): array
+    {
+        return ['type' => 'ArrayPattern', 'elements' => array_values($elements), 'rest' => $rest, 'line' => $line, 'col' => $col];
+    }
+
+    /** `const {a, b} = m;` / `let [x, y] = xs;` (a pattern always has a value). */
+    public static function patternDecl(string $kind, array $pattern, array $init, int $line, int $col): array
+    {
+        return ['type' => 'PatternDecl', 'kind' => $kind, 'pattern' => $pattern, 'init' => $init, 'line' => $line, 'col' => $col];
+    }
 }
