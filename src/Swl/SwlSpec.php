@@ -28,7 +28,20 @@ final class SwlSpec
             'SHOW: ui.say("text"), ui.table(rows, ["column", ...]), ui.list(items). today() is the person\'s date. money.format(amount, "CAD").',
             'REFUSE: throw fieldError("field", "What to fix") puts the message under that field; throw "A plain sentence" ends the run with that message. Write every message for the person, never code.',
             'Limits: steps, time, loops, rows read and call depth are capped; a cap or a refused permission can never be caught.',
+            '',
+            '⚠ Values have NO methods: write string.trim(input.city), never input.city.trim(). Lists and maps too. The functions, by module: '.self::functions(),
         ]);
+    }
+
+    /** Every standard library function as `module.fn(arity)`, from the shared manifest (so the teaching cannot drift). */
+    public static function functions(): string
+    {
+        $out = [];
+        foreach (Stdlib::globals() as $module => $ns) {
+            $out[] = $module.': '.implode(', ', array_map(fn ($fn) => "{$module}.{$fn}", array_keys($ns->entries)));
+        }
+
+        return implode('; ', $out).'.';
     }
 
     /**

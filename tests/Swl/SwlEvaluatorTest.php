@@ -37,6 +37,29 @@ class SwlEvaluatorTest extends TestCase
         }
     }
 
+    public function test_a_method_written_as_javascript_names_the_function_to_call(): void
+    {
+        // 2026-12-06: Porter's first helper wrote `input.city.trim()` and got only "Cannot read property".
+        $r = $this->runSwl('const c = " Lagos "
+return c.trim()');
+        $this->assertFalse($r['ok']);
+        $this->assertStringContainsString('write string.trim(...) with the value first', $r['diagnostics'][0]['message']);
+
+        $plain = $this->runSwl('return "abc".nope');
+        $this->assertStringNotContainsString('Values have no methods', $plain['diagnostics'][0]['message'], 'no hint for a name no module has');
+    }
+
+    public function test_the_spec_teaches_every_standard_function_and_no_methods(): void
+    {
+        $spec = \Shirahcan\Pml\Swl\SwlSpec::text();
+        $this->assertStringContainsString('Values have NO methods', $spec);
+        foreach (\Shirahcan\Pml\Swl\Stdlib::globals() as $module => $ns) {
+            foreach (array_keys($ns->entries) as $fn) {
+                $this->assertStringContainsString("{$module}.{$fn}", $spec);
+            }
+        }
+    }
+
     public function test_lists_and_maps_are_shared_by_reference(): void
     {
         $r = $this->runSwl("const a = [1, 2]\nconst b = a\nb[0] = 9\nconst m = {n: 1}\nconst f = (x) => { x.n = 5 }\nf(m)\nreturn [a[0], m.n]");

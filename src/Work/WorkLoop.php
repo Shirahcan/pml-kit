@@ -87,6 +87,9 @@ final class WorkLoop
             $host->append($id, ['type' => 'say', 'summary' => trim($say)]);
         }
 
+        // A turn in which a tool was refused or broke never ends the session, even if the reply said done: the model
+        // claimed done before it saw the refusal (2026-12-06: a helper session ended "done" on a refused save).
+        $unanswered = false;
         foreach ((array) ($reply['needs'] ?? []) as $need) {
             $name = is_array($need) ? (string) ($need['tool'] ?? '') : '';
             $input = is_array($need) && is_array($need['input'] ?? null) ? $need['input'] : [];
@@ -98,6 +101,7 @@ final class WorkLoop
             if ($name === '') {
                 $host->append($id, ['type' => 'refused', 'tool' => '', 'summary' => 'A need named no tool. Name one of: '
                     .implode(', ', array_keys(array_filter($tools, fn ($t) => $ctx->allows($t)))).'.', 'data' => ['input' => $input]]);
+                $unanswered = true;
 
                 continue;
             }
@@ -105,6 +109,7 @@ final class WorkLoop
                 $host->append($id, ['type' => 'refused', 'tool' => $name, 'summary' => $tool === null
                     ? "There is no tool called \"{$name}\"."
                     : "{$name} cannot be used in this session.", 'data' => ['input' => $input]]);
+                $unanswered = true;
 
                 continue;
             }
@@ -121,12 +126,14 @@ final class WorkLoop
                 $result = $tool->run($input, $ctx);
             } catch (\Throwable $e) {
                 $host->append($id, ['type' => 'error', 'tool' => $name, 'summary' => "{$name} failed: ".$e->getMessage()]);
+                $unanswered = true;
 
                 continue;
             }
 
             if ($result->outcome === WorkResult::FAIL) {
                 $host->append($id, ['type' => 'refused', 'tool' => $name, 'summary' => $result->summary]);
+                $unanswered = true;
 
                 continue;
             }
@@ -139,7 +146,7 @@ final class WorkLoop
             }
         }
 
-        $status = ($reply['done'] ?? false) === true ? self::DONE : self::RUNNING;
+        $status = ($reply['done'] ?? false) === true && ! $unanswered ? self::DONE : self::RUNNING;
         $host->status($id, $status);
 
         return $status;

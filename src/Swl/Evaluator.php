@@ -239,7 +239,11 @@ final class Evaluator
             return $this->records !== null ? ($this->records)($obj, $name) : ($obj->fields[$name] ?? null);
         }
 
-        throw $this->fail('type-mismatch', "Cannot read property \"{$name}\" of a ".Values::typeName($obj).'.', $node);
+        // `city.trim()` written as JavaScript: say the function to call instead (2026-12-06, a helper's first save).
+        $type = Values::typeName($obj);
+        $hint = isset(Stdlib::impls()[$type][$name]) ? " Values have no methods: write {$type}.{$name}(...) with the value first." : '';
+
+        throw $this->fail('type-mismatch', "Cannot read property \"{$name}\" of a {$type}.{$hint}", $node);
     }
 
     /** `obj[key]` on evaluated values. */

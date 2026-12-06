@@ -220,8 +220,18 @@ final class WorkLoopTest extends TestCase
         $boom = $this->tool('read_knowledge', WorkTool::TIER_READ, fn () => throw new \RuntimeException('db down'));
         $host = $this->host([$bad, $boom], ['needs' => [['tool' => 'read_dump', 'input' => []], ['tool' => 'read_knowledge', 'input' => []]], 'done' => true]);
 
-        $this->assertSame(WorkLoop::DONE, (new WorkLoop)->step($host, $this->ctx(), 'goal'));
+        // The reply said done, but it was written before the refusals: the model must see them (2026-12-06: a helper
+        // session ended "done" on a refused save, with nothing saved).
+        $this->assertSame(WorkLoop::RUNNING, (new WorkLoop)->step($host, $this->ctx(), 'goal'));
         $this->assertSame(['need', 'refused', 'need', 'error'], array_column($host->steps, 'type'));
+    }
+
+    public function test_done_is_honoured_when_every_tool_answered(): void
+    {
+        $read = $this->tool('read_dump', WorkTool::TIER_READ, fn () => WorkResult::ok([], 'read'));
+        $host = $this->host([$read], ['needs' => [['tool' => 'read_dump', 'input' => []]], 'done' => true]);
+
+        $this->assertSame(WorkLoop::DONE, (new WorkLoop)->step($host, $this->ctx(), 'goal'));
     }
 
     public function test_a_model_failure_fails_the_session_with_the_reason(): void
