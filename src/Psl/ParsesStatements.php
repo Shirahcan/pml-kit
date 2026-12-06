@@ -35,6 +35,16 @@ trait ParsesStatements
     /** @return array<string, mixed> */
     private function statement(): array
     {
+        // switch / try / throw are contextual words (ParsesModernStatements), so they are checked before the keywords.
+        $modern = $this->modernStatementAhead();
+        if ($modern !== null) {
+            return match ($modern) {
+                'switch' => $this->switchStatement(),
+                'try' => $this->tryStatement(),
+                default => $this->throwStatement(),
+            };
+        }
+
         return match ($this->peek()->type) {
             TokenType::Const, TokenType::Let => $this->varDeclaration(),
             TokenType::Function => $this->isFunctionDeclaration()
@@ -216,6 +226,10 @@ trait ParsesStatements
     {
         $kw = $this->advance();
         $this->expect(TokenType::LParen, 'Expected "(" after "for".');
+
+        if ($this->forOfAhead()) {
+            return $this->forOfStatement($kw);
+        }
 
         $first = $this->expect(TokenType::Ident, 'Expected a loop variable name.');
         $itemVar = $first->lexeme;

@@ -10,7 +10,8 @@ use stdClass;
  * whatever was found (aid-not-enforce). Prefer silence when unsure; a false-positive warning erodes
  * trust more than a missed one.
  *
- * Checks: undefined-variable (error), const-reassignment (error), unreachable-code (warning),
+ * Checks: undefined-variable (error), const-reassignment (error), misplaced-break (error: `break` outside a loop or
+ * switch, `continue` outside a loop), unreachable-code (warning),
  * wrong-arity (warning, known local functions AND std-lib module calls), unknown-member (warning, a
  * `module.fn` the std-lib manifest does not declare), unknown-type (warning), type-mismatch (warning,
  * only the blatant annotated-vs-literal case), unused-variable (info).
@@ -150,7 +151,9 @@ class Analyzer
 
             case 'While':
                 $this->walkExpr($node['cond'], $scope);
+                $this->loopDepth++;
                 $this->walkScope($node['body']['body'], $this->newScope($scope));
+                $this->loopDepth--;
 
                 return false;
 
@@ -161,7 +164,9 @@ class Analyzer
                 if ($node['keyVar'] !== null) {
                     $this->declare($loop, $node['keyVar'], false, 'any', $node['line'], $node['col'], false, null)->used = true;
                 }
+                $this->loopDepth++;
                 $this->walkScope($node['body']['body'], $loop);
+                $this->loopDepth--;
 
                 return false;
 
@@ -174,10 +179,17 @@ class Analyzer
 
             case 'Break':
             case 'Continue':
+                $this->checkJump($node);
+
                 return true;
 
             default:
-                $this->walkExpr($node, $scope); // an expression statement
+                // switch / try / throw / for...of (AnalyzesModernSyntax), else an expression statement
+                $exits = $this->walkModernStatement($node, $scope);
+                if ($exits !== null) {
+                    return $exits;
+                }
+                $this->walkExpr($node, $scope);
 
                 return false;
         }
@@ -191,7 +203,7 @@ class Analyzer
         $fnScope = $this->newScope($scope);
         $this->walkParams($node['params'], $fnScope, $node);
         $this->checkType($node['returnType'], $node['line'], $node['col']);
-        $this->walkScope($node['body']['body'], $fnScope);
+        $this->inFunctionBody(fn () => $this->walkScope($node['body']['body'], $fnScope));
     }
 
     /**

@@ -14,6 +14,7 @@ namespace Shirahcan\Pml\Psl;
 class Parser
 {
     use ParsesModernExpressions;
+    use ParsesModernStatements;
     use ParsesStatements;
 
     /** @var Token[] */

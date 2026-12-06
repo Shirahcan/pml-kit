@@ -307,6 +307,34 @@ final class Ast
         return ['type' => 'ArrayPattern', 'elements' => array_values($elements), 'rest' => $rest, 'line' => $line, 'col' => $col];
     }
 
+    /**
+     * `switch (v) { case a: ...; default: ... }`. Each case is `['test' => node|null (default), 'body' => statements]`;
+     * a case without `break` falls through into the next, as in JS.
+     *
+     * @param  array<int, array{test: array<string, mixed>|null, body: array<int, array<string, mixed>>}>  $cases
+     */
+    public static function switchStmt(array $discriminant, array $cases, int $line, int $col): array
+    {
+        return ['type' => 'Switch', 'discriminant' => $discriminant, 'cases' => array_values($cases), 'line' => $line, 'col' => $col];
+    }
+
+    /** `try { } catch (e) { } finally { }`: `param` (a name or a pattern) and `handler` / `finalizer` may be null. */
+    public static function tryStmt(array $block, ?array $param, ?array $handler, ?array $finalizer, int $line, int $col): array
+    {
+        return ['type' => 'Try', 'block' => $block, 'param' => $param, 'handler' => $handler, 'finalizer' => $finalizer, 'line' => $line, 'col' => $col];
+    }
+
+    public static function throwStmt(array $argument, int $line, int $col): array
+    {
+        return ['type' => 'Throw', 'argument' => $argument, 'line' => $line, 'col' => $col];
+    }
+
+    /** `for (const x of list)`: `kind` is const / let, or null for a bare name; `target` a name or a pattern. */
+    public static function forOfStmt(?string $kind, array $target, array $iterable, array $body, int $line, int $col): array
+    {
+        return ['type' => 'ForOf', 'kind' => $kind, 'target' => $target, 'iterable' => $iterable, 'body' => $body, 'line' => $line, 'col' => $col];
+    }
+
     /** `const {a, b} = m;` / `let [x, y] = xs;` (a pattern always has a value). */
     public static function patternDecl(string $kind, array $pattern, array $init, int $line, int $col): array
     {

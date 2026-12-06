@@ -12,6 +12,97 @@ use stdClass;
  */
 trait AnalyzesModernSyntax
 {
+    /** Loops and switches around the statement being walked: where `break` / `continue` may stand (01b). */
+    private int $loopDepth = 0;
+
+    private int $switchDepth = 0;
+
+    /**
+     * `break` outside any loop or switch, or `continue` outside any loop, is an error (JS refuses it too). A function
+     * body starts fresh: a loop around an arrow does not make `break` inside the arrow valid.
+     *
+     * @param  array<string, mixed>  $node
+     */
+    private function checkJump(array $node): void
+    {
+        if ($node['type'] === 'Break' && $this->loopDepth + $this->switchDepth === 0) {
+            $this->add('misplaced-break', Diagnostic::ERROR, '"break" can only be used inside a loop or a switch.', $node['line'], $node['col']);
+        }
+        if ($node['type'] === 'Continue' && $this->loopDepth === 0) {
+            $this->add('misplaced-break', Diagnostic::ERROR, '"continue" can only be used inside a loop.', $node['line'], $node['col']);
+        }
+    }
+
+    /** Walk a function body with no loop or switch around it, then put the depths back. */
+    private function inFunctionBody(callable $walk): void
+    {
+        [$loops, $switches] = [$this->loopDepth, $this->switchDepth];
+        [$this->loopDepth, $this->switchDepth] = [0, 0];
+        try {
+            $walk();
+        } finally {
+            [$this->loopDepth, $this->switchDepth] = [$loops, $switches];
+        }
+    }
+
+    /**
+     * Walk one of the new statements (switch, try, throw, for...of). Null when the node is not one of them, else
+     * whether it always exits its block (only `throw` does).
+     *
+     * @param  array<string, mixed>  $node
+     */
+    private function walkModernStatement(array $node, stdClass $scope): ?bool
+    {
+        switch ($node['type']) {
+            case 'Switch':
+                $this->walkExpr($node['discriminant'], $scope);
+                $body = $this->newScope($scope); // one scope for every case, as in JS
+                $this->switchDepth++;
+                foreach ($node['cases'] as $case) {
+                    if ($case['test'] !== null) {
+                        $this->walkExpr($case['test'], $scope);
+                    }
+                    $this->walkStatements($case['body'], $body);
+                }
+                $this->switchDepth--;
+                $this->reportUnused($body);
+
+                return false;
+
+            case 'Try':
+                $this->walkScope($node['block']['body'], $this->newScope($scope));
+                if ($node['handler'] !== null) {
+                    $catch = $this->newScope($scope);
+                    if ($node['param'] !== null) {
+                        $this->declarePattern($node['param'], $catch, false, true);
+                    }
+                    $this->walkScope($node['handler']['body'], $catch);
+                }
+                if ($node['finalizer'] !== null) {
+                    $this->walkScope($node['finalizer']['body'], $this->newScope($scope));
+                }
+
+                return false;
+
+            case 'Throw':
+                $this->walkExpr($node['argument'], $scope);
+
+                return true;
+
+            case 'ForOf':
+                $this->walkExpr($node['iterable'], $scope);
+                $loop = $this->newScope($scope);
+                $this->declarePattern($node['target'], $loop, $node['kind'] === 'const', true);
+                $this->loopDepth++;
+                $this->walkScope($node['body']['body'], $loop);
+                $this->loopDepth--;
+
+                return false;
+
+            default:
+                return null;
+        }
+    }
     /**
      * Walk one of the new expression nodes; false when the node is not one of them.
      *
@@ -23,12 +114,14 @@ trait AnalyzesModernSyntax
             case 'ArrowFunc':
                 $fnScope = $this->newScope($scope);
                 $this->walkParams($node['params'], $fnScope, $node);
-                if ($node['expressionBody']) {
-                    $this->walkExpr($node['body'], $fnScope);
-                    $this->reportUnused($fnScope);
-                } else {
-                    $this->walkScope($node['body']['body'], $fnScope);
-                }
+                $this->inFunctionBody(function () use ($node, $fnScope): void {
+                    if ($node['expressionBody']) {
+                        $this->walkExpr($node['body'], $fnScope);
+                        $this->reportUnused($fnScope);
+                    } else {
+                        $this->walkScope($node['body']['body'], $fnScope);
+                    }
+                });
 
                 return true;
 
