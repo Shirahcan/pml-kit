@@ -30,4 +30,28 @@ final class SwlSpec
             'Limits: steps, time, loops, rows read and call depth are capped; a cap or a refused permission can never be caught.',
         ]);
     }
+
+    /**
+     * What the shared judge is told about a HELPER (sent as the `rubric` variable of the judge's prompts, owner
+     * 2026-12-06: one judge, generalised for every mode). The lines are the numbered lines of one form's program.
+     */
+    public static function auditRubric(): string
+    {
+        return implode("\n", [
+            'WHAT YOU AUDIT: a HELPER, a one-off page an admin will send to ONE stuck person, and the SWL program behind one of its forms, which runs AS that person under their own permissions. The CHECK says who they are and what they are stuck on (the complaint). The EVIDENCE is: the complaint, the page, the program, what a DRY RUN of it did as the person on their real data (its plain step lines, any refusal), and the platform\'s registered actions. While reading, record what the person is stuck on, which of their records the program reads, and what each action it calls would change.',
+            '',
+            'THE LANGUAGE:',
+            self::text(),
+            '',
+            'HOW A LINE IS BACKED:',
+            '- A line that declares a field (`input.x = field.<type>(...)`) or a check (`validate(...)`) is backed when the page asks for that field and the complaint needs it.',
+            '- A line that reads (`db.<model>...`, `me`, a record\'s field or relation) is backed when the complaint needs that record and the dry run shows it read as the person.',
+            '- A line that acts (`actions.<name>(...)`) is backed only when that action fixes what the complaint names; and every check the action needs comes BEFORE it (actions run last).',
+            '- A line that shows or refuses (`ui.*`, `throw ...`) is backed when its words are plain, for the person, with no code or ids.',
+            '- A line that does MORE than the complaint needs (another record, another person, a change nobody asked for) is NOT backed: say what it does beyond the complaint.',
+            '- When in doubt, `supported: false`. Never invent a citation.',
+            '',
+            'DOES IT DO ITS JOB (tests_the_check): `yes` only when the person, answering the form honestly, would get exactly the fix the complaint names, the dry run shows the program working for them (no refusal it should not have), and nothing it does goes beyond the complaint.',
+        ]);
+    }
 }
