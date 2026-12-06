@@ -1,0 +1,17 @@
+#!/usr/bin/env php
+<?php
+
+/*
+ * Writes resources/psl/conformance/compiled.json: every corpus program's AST, as this parser makes it. Run it after
+ * changing corpus.json or the parser; tests/Psl/ConformanceCorpusTest fails until the committed file is current.
+ *
+ *   php bin/psl-compile-corpus
+ */
+
+require dirname(__DIR__).'/vendor/autoload.php';
+
+use Shirahcan\Pml\Psl\ConformanceCorpus;
+
+$path = ConformanceCorpus::dir().'/compiled.json';
+file_put_contents($path, ConformanceCorpus::compiledJson());
+fwrite(STDOUT, 'Compiled '.count(ConformanceCorpus::programs())." PSL programs to {$path}\n");
