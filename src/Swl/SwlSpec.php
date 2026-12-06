@@ -29,8 +29,19 @@ final class SwlSpec
             'REFUSE: throw fieldError("field", "What to fix") puts the message under that field; throw "A plain sentence" ends the run with that message. Write every message for the person, never code.',
             'Limits: steps, time, loops, rows read and call depth are capped; a cap or a refused permission can never be caught.',
             '',
-            '⚠ Values have NO methods: write string.trim(input.city), never input.city.trim(). Lists and maps too. The functions, by module: '.self::functions(),
+            'MEMBERS: each type has its own properties and methods, with JavaScript\'s names: '.self::members().' A map\'s own entry wins over a map method. Anything else is a function, by module: '.self::functions(),
         ]);
+    }
+
+    /** Every type's own members, from the shared manifest: `string: length, trim(), ...`. */
+    public static function members(): string
+    {
+        $out = [];
+        foreach (Stdlib::manifest()['types'] ?? [] as $type => $members) {
+            $out[] = $type.': '.implode(', ', array_map(fn ($name, $decl) => isset($decl['property']) ? $name : "{$name}()", array_keys($members), $members));
+        }
+
+        return implode('; ', $out).'.';
     }
 
     /** Every standard library function as `module.fn(arity)`, from the shared manifest (so the teaching cannot drift). */

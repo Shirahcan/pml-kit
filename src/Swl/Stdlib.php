@@ -13,7 +13,7 @@ final class Stdlib
     /** @return array<string, PslMap> one global per module, each a map of natives */
     public static function globals(): array
     {
-        $manifest = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/resources/psl/stdlib/manifest.json'), true, flags: JSON_THROW_ON_ERROR);
+        $manifest = self::manifest();
         $impls = self::impls();
         $out = [];
         foreach ($manifest['modules'] as $module => $fns) {
@@ -27,6 +27,34 @@ final class Stdlib
         }
 
         return $out;
+    }
+
+    /** @var array<string, mixed>|null the shared manifest, read once */
+    private static ?array $manifest = null;
+
+    /** @return array<string, mixed> */
+    public static function manifest(): array
+    {
+        return self::$manifest ??= json_decode((string) file_get_contents(dirname(__DIR__, 2).'/resources/psl/stdlib/manifest.json'), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * A value's own member (owner 2026-12-07: each type has its own properties and methods), from the manifest's
+     * `types`: `{kind: property|method, module, fn}`, or null when the type has no such member. The member runs the
+     * module function with the value first, so `x.trim()` and `string.trim(x)` are the same code.
+     *
+     * @return array{kind: string, module: string, fn: string}|null
+     */
+    public static function member(string $type, string $name): ?array
+    {
+        $decl = self::manifest()['types'][$type][$name] ?? null;
+        if (! is_array($decl)) {
+            return null;
+        }
+        $kind = isset($decl['property']) ? 'property' : 'method';
+        [$module, $fn] = explode('.', (string) $decl[$kind], 2);
+
+        return ['kind' => $kind, 'module' => $module, 'fn' => $fn];
     }
 
     /** @return array<string, array<string, \Closure>> */
@@ -48,6 +76,8 @@ final class Stdlib
                 'replace' => fn ($a) => $str($a[0]) && $str($a[1]) && $str($a[2]) ? implode($a[2], self::split($a[0], $a[1])) : null,
                 'split' => fn ($a) => new PslList($str($a[0]) && $str($a[1]) ? self::split($a[0], $a[1]) : []),
                 'join' => fn ($a) => $list($a[0]) && $str($a[1]) ? implode($a[1], array_map([Values::class, 'toString'], $a[0]->items)) : '',
+                'startsWith' => fn ($a) => $str($a[0]) && $str($a[1]) && str_starts_with($a[0], $a[1]),
+                'endsWith' => fn ($a) => $str($a[0]) && $str($a[1]) && str_ends_with($a[0], $a[1]),
             ],
             'number' => [
                 'round' => fn ($a) => $dec($a[0]) ? $a[0]->div(Decimal::int(1), max(0, $int($a[1], 0))) : null,
@@ -73,6 +103,36 @@ final class Stdlib
                 'find' => fn ($a, Evaluator $ev) => $list($a[0]) ? self::find($a[0]->items, fn ($x) => Values::truthy($ev->callFunction($a[1], [$x], []))) : null,
                 'reduce' => fn ($a, Evaluator $ev) => $list($a[0]) ? array_reduce($a[0]->items, fn ($acc, $x) => $ev->callFunction($a[1], [$acc, $x], []), $a[2]) : null,
                 'sum' => fn ($a) => $list($a[0]) ? array_reduce($a[0]->items, fn (Decimal $acc, $v) => $v instanceof Decimal ? $acc->add($v) : $acc, Decimal::int(0)) : null,
+                // `xs.push(x)`: adds IN PLACE, as JavaScript does (list.push returns a new list), and returns the list.
+                'add' => function ($a) use ($list) {
+                    if (! $list($a[0])) {
+                        return null;
+                    }
+                    $a[0]->items[] = $a[1];
+
+                    return $a[0];
+                },
+                'some' => function ($a, Evaluator $ev) use ($list) {
+                    foreach ($list($a[0]) ? $a[0]->items : [] as $x) {
+                        if (Values::truthy($ev->callFunction($a[1], [$x], []))) {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                },
+                'every' => function ($a, Evaluator $ev) use ($list) {
+                    if (! $list($a[0])) {
+                        return false;
+                    }
+                    foreach ($a[0]->items as $x) {
+                        if (! Values::truthy($ev->callFunction($a[1], [$x], []))) {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                },
             ],
             'map' => [
                 'keys' => fn ($a) => $map($a[0]) ? new PslList($a[0]->keys()) : null,

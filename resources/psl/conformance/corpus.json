@@ -52,6 +52,11 @@
     { "name": "finally-wins", "source": "function f() { try { return 1 } finally { return 2 } }\nreturn f()", "expect": { "value": "2" } },
     { "name": "for-of-break-continue", "source": "let t = 0\nfor (const x of [1, 2, 3, 4]) { if (x == 2) { continue }\nif (x > 3) { break }\nt += x }\nreturn t", "expect": { "value": "4" } },
     { "name": "for-of-string-and-map", "source": "let out = \"\"\nfor (const ch of \"ab\") { out += ch }\nfor (const [k, v] of {x: 1, y: 2}) { out += k }\nreturn out", "expect": { "value": "abxy" } },
-    { "name": "misplaced-break", "source": "break", "expect": { "diagnostics": [{ "code": "misplaced-break", "severity": "error", "line": 1 }] } }
+    { "name": "misplaced-break", "source": "break", "expect": { "diagnostics": [{ "code": "misplaced-break", "severity": "error", "line": 1 }] } },
+    { "name": "string-members", "source": "const c = \" Lagos \"\nreturn [c.trim().toUpperCase(), c.length, \"ab\".startsWith(\"a\"), \"ab\".includes(\"z\"), \"a-b\".split(\"-\")]", "expect": { "value": "[LAGOS, 7, true, false, [a, b]]" } },
+    { "name": "list-members", "source": "const xs = [3, 1, 2]\nxs.push(9)\nreturn [xs.length, xs.slice(1), xs.filter(x => x > 1).map(x => x * 2), xs.some(x => x > 8), xs.every(x => x > 1), xs.join(\"-\"), xs.reduce((a, x) => a + x, 0)]", "expect": { "value": "[4, [1, 2, 9], [6, 4, 18], true, false, 3-1-2-9, 15]" } },
+    { "name": "map-entry-wins-over-member", "source": "const m = {keys: 5}\nconst n = {a: 1}\nreturn [m.keys, n.keys(), n.size, n.has(\"a\"), n.missing]", "expect": { "value": "[5, [a], 1, true, null]" } },
+    { "name": "number-member-and-bound-method", "source": "const t = \"ab\".endsWith\nreturn [(12.5).toFixed(2), t(\"b\")]", "expect": { "value": "[12.50, true]" } },
+    { "name": "unknown-member", "source": "return \"ab\".nope()", "expect": { "error": "type-mismatch" } }
   ]
 }

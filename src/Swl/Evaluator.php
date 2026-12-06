@@ -231,17 +231,37 @@ final class Evaluator
     /** `obj.name` on an evaluated object: a map's entry, or null when it has none. */
     public function memberOf(mixed $obj, string $name, array $node): mixed
     {
-        if ($obj instanceof PslMap) {
-            return $obj->get($name);
+        if ($obj instanceof PslMap && $obj->has($name)) {
+            return $obj->get($name); // a map's own entry wins over a map method
         }
         if ($obj instanceof PslRecord) {
             // A field, `update`, or a relation: the host decides (HostGlobals::member); without one, fields only.
             return $this->records !== null ? ($this->records)($obj, $name) : ($obj->fields[$name] ?? null);
         }
 
-        // `city.trim()` written as JavaScript: say the function to call instead (2026-12-06, a helper's first save).
+        // The value's own member (owner 2026-12-07): `city.trim()`, `xs.length`, `xs.filter(f)`, run on the module
+        // function with the value first. A method read without a call is that function, bound to the value.
         $type = Values::typeName($obj);
-        $hint = isset(Stdlib::impls()[$type][$name]) ? " Values have no methods: write {$type}.{$name}(...) with the value first." : '';
+        $member = Stdlib::member($type, $name);
+        if ($member !== null) {
+            $impl = Stdlib::impls()[$member['module']][$member['fn']] ?? null;
+            if ($impl !== null) {
+                if ($member['kind'] === 'property') {
+                    return $impl([$obj], $this);
+                }
+
+                // Optional trailing arguments read as null (`xs.slice(1)`), as JavaScript's do.
+                $arity = (int) (Stdlib::manifest()['modules'][$member['module']][$member['fn']]['arity'] ?? 0);
+
+                return new NativeFunction("{$type}.{$name}", null, fn (array $args, Evaluator $ev) => $impl(array_pad([$obj, ...$args], $arity, null), $ev));
+            }
+        }
+        if ($obj instanceof PslMap) {
+            return null; // a missing entry reads as null, as before
+        }
+
+        $known = array_keys(Stdlib::manifest()['types'][$type] ?? []);
+        $hint = $known !== [] ? ' A '.$type.' has: '.implode(', ', $known).'.' : '';
 
         throw $this->fail('type-mismatch', "Cannot read property \"{$name}\" of a {$type}.{$hint}", $node);
     }

@@ -5742,5 +5742,802 @@
         ],
         "line": 1,
         "col": 1
+    },
+    "string-members": {
+        "type": "Program",
+        "body": [
+            {
+                "type": "VarDecl",
+                "kind": "const",
+                "name": "c",
+                "varType": null,
+                "init": {
+                    "type": "StringLit",
+                    "value": " Lagos ",
+                    "line": 1,
+                    "col": 11
+                },
+                "line": 1,
+                "col": 1
+            },
+            {
+                "type": "Return",
+                "value": {
+                    "type": "ListLit",
+                    "elements": [
+                        {
+                            "type": "Call",
+                            "callee": {
+                                "type": "Member",
+                                "object": {
+                                    "type": "Call",
+                                    "callee": {
+                                        "type": "Member",
+                                        "object": {
+                                            "type": "Identifier",
+                                            "name": "c",
+                                            "line": 2,
+                                            "col": 9
+                                        },
+                                        "name": "trim",
+                                        "line": 2,
+                                        "col": 9
+                                    },
+                                    "args": [],
+                                    "line": 2,
+                                    "col": 9
+                                },
+                                "name": "toUpperCase",
+                                "line": 2,
+                                "col": 9
+                            },
+                            "args": [],
+                            "line": 2,
+                            "col": 9
+                        },
+                        {
+                            "type": "Member",
+                            "object": {
+                                "type": "Identifier",
+                                "name": "c",
+                                "line": 2,
+                                "col": 33
+                            },
+                            "name": "length",
+                            "line": 2,
+                            "col": 33
+                        },
+                        {
+                            "type": "Call",
+                            "callee": {
+                                "type": "Member",
+                                "object": {
+                                    "type": "StringLit",
+                                    "value": "ab",
+                                    "line": 2,
+                                    "col": 43
+                                },
+                                "name": "startsWith",
+                                "line": 2,
+                                "col": 43
+                            },
+                            "args": [
+                                {
+                                    "type": "StringLit",
+                                    "value": "a",
+                                    "line": 2,
+                                    "col": 59
+                                }
+                            ],
+                            "line": 2,
+                            "col": 43
+                        },
+                        {
+                            "type": "Call",
+                            "callee": {
+                                "type": "Member",
+                                "object": {
+                                    "type": "StringLit",
+                                    "value": "ab",
+                                    "line": 2,
+                                    "col": 65
+                                },
+                                "name": "includes",
+                                "line": 2,
+                                "col": 65
+                            },
+                            "args": [
+                                {
+                                    "type": "StringLit",
+                                    "value": "z",
+                                    "line": 2,
+                                    "col": 79
+                                }
+                            ],
+                            "line": 2,
+                            "col": 65
+                        },
+                        {
+                            "type": "Call",
+                            "callee": {
+                                "type": "Member",
+                                "object": {
+                                    "type": "StringLit",
+                                    "value": "a-b",
+                                    "line": 2,
+                                    "col": 85
+                                },
+                                "name": "split",
+                                "line": 2,
+                                "col": 85
+                            },
+                            "args": [
+                                {
+                                    "type": "StringLit",
+                                    "value": "-",
+                                    "line": 2,
+                                    "col": 97
+                                }
+                            ],
+                            "line": 2,
+                            "col": 85
+                        }
+                    ],
+                    "line": 2,
+                    "col": 8
+                },
+                "line": 2,
+                "col": 1
+            }
+        ],
+        "line": 1,
+        "col": 1
+    },
+    "list-members": {
+        "type": "Program",
+        "body": [
+            {
+                "type": "VarDecl",
+                "kind": "const",
+                "name": "xs",
+                "varType": null,
+                "init": {
+                    "type": "ListLit",
+                    "elements": [
+                        {
+                            "type": "NumberLit",
+                            "value": "3",
+                            "line": 1,
+                            "col": 13
+                        },
+                        {
+                            "type": "NumberLit",
+                            "value": "1",
+                            "line": 1,
+                            "col": 16
+                        },
+                        {
+                            "type": "NumberLit",
+                            "value": "2",
+                            "line": 1,
+                            "col": 19
+                        }
+                    ],
+                    "line": 1,
+                    "col": 12
+                },
+                "line": 1,
+                "col": 1
+            },
+            {
+                "type": "Call",
+                "callee": {
+                    "type": "Member",
+                    "object": {
+                        "type": "Identifier",
+                        "name": "xs",
+                        "line": 2,
+                        "col": 1
+                    },
+                    "name": "push",
+                    "line": 2,
+                    "col": 1
+                },
+                "args": [
+                    {
+                        "type": "NumberLit",
+                        "value": "9",
+                        "line": 2,
+                        "col": 9
+                    }
+                ],
+                "line": 2,
+                "col": 1
+            },
+            {
+                "type": "Return",
+                "value": {
+                    "type": "ListLit",
+                    "elements": [
+                        {
+                            "type": "Member",
+                            "object": {
+                                "type": "Identifier",
+                                "name": "xs",
+                                "line": 3,
+                                "col": 9
+                            },
+                            "name": "length",
+                            "line": 3,
+                            "col": 9
+                        },
+                        {
+                            "type": "Call",
+                            "callee": {
+                                "type": "Member",
+                                "object": {
+                                    "type": "Identifier",
+                                    "name": "xs",
+                                    "line": 3,
+                                    "col": 20
+                                },
+                                "name": "slice",
+                                "line": 3,
+                                "col": 20
+                            },
+                            "args": [
+                                {
+                                    "type": "NumberLit",
+                                    "value": "1",
+                                    "line": 3,
+                                    "col": 29
+                                }
+                            ],
+                            "line": 3,
+                            "col": 20
+                        },
+                        {
+                            "type": "Call",
+                            "callee": {
+                                "type": "Member",
+                                "object": {
+                                    "type": "Call",
+                                    "callee": {
+                                        "type": "Member",
+                                        "object": {
+                                            "type": "Identifier",
+                                            "name": "xs",
+                                            "line": 3,
+                                            "col": 33
+                                        },
+                                        "name": "filter",
+                                        "line": 3,
+                                        "col": 33
+                                    },
+                                    "args": [
+                                        {
+                                            "type": "ArrowFunc",
+                                            "params": [
+                                                {
+                                                    "name": "x",
+                                                    "paramType": null
+                                                }
+                                            ],
+                                            "body": {
+                                                "type": "Binary",
+                                                "op": ">",
+                                                "left": {
+                                                    "type": "Identifier",
+                                                    "name": "x",
+                                                    "line": 3,
+                                                    "col": 48
+                                                },
+                                                "right": {
+                                                    "type": "NumberLit",
+                                                    "value": "1",
+                                                    "line": 3,
+                                                    "col": 52
+                                                },
+                                                "line": 3,
+                                                "col": 48
+                                            },
+                                            "expressionBody": true,
+                                            "line": 3,
+                                            "col": 43
+                                        }
+                                    ],
+                                    "line": 3,
+                                    "col": 33
+                                },
+                                "name": "map",
+                                "line": 3,
+                                "col": 33
+                            },
+                            "args": [
+                                {
+                                    "type": "ArrowFunc",
+                                    "params": [
+                                        {
+                                            "name": "x",
+                                            "paramType": null
+                                        }
+                                    ],
+                                    "body": {
+                                        "type": "Binary",
+                                        "op": "*",
+                                        "left": {
+                                            "type": "Identifier",
+                                            "name": "x",
+                                            "line": 3,
+                                            "col": 64
+                                        },
+                                        "right": {
+                                            "type": "NumberLit",
+                                            "value": "2",
+                                            "line": 3,
+                                            "col": 68
+                                        },
+                                        "line": 3,
+                                        "col": 64
+                                    },
+                                    "expressionBody": true,
+                                    "line": 3,
+                                    "col": 59
+                                }
+                            ],
+                            "line": 3,
+                            "col": 33
+                        },
+                        {
+                            "type": "Call",
+                            "callee": {
+                                "type": "Member",
+                                "object": {
+                                    "type": "Identifier",
+                                    "name": "xs",
+                                    "line": 3,
+                                    "col": 72
+                                },
+                                "name": "some",
+                                "line": 3,
+                                "col": 72
+                            },
+                            "args": [
+                                {
+                                    "type": "ArrowFunc",
+                                    "params": [
+                                        {
+                                            "name": "x",
+                                            "paramType": null
+                                        }
+                                    ],
+                                    "body": {
+                                        "type": "Binary",
+                                        "op": ">",
+                                        "left": {
+                                            "type": "Identifier",
+                                            "name": "x",
+                                            "line": 3,
+                                            "col": 85
+                                        },
+                                        "right": {
+                                            "type": "NumberLit",
+                                            "value": "8",
+                                            "line": 3,
+                                            "col": 89
+                                        },
+                                        "line": 3,
+                                        "col": 85
+                                    },
+                                    "expressionBody": true,
+                                    "line": 3,
+                                    "col": 80
+                                }
+                            ],
+                            "line": 3,
+                            "col": 72
+                        },
+                        {
+                            "type": "Call",
+                            "callee": {
+                                "type": "Member",
+                                "object": {
+                                    "type": "Identifier",
+                                    "name": "xs",
+                                    "line": 3,
+                                    "col": 93
+                                },
+                                "name": "every",
+                                "line": 3,
+                                "col": 93
+                            },
+                            "args": [
+                                {
+                                    "type": "ArrowFunc",
+                                    "params": [
+                                        {
+                                            "name": "x",
+                                            "paramType": null
+                                        }
+                                    ],
+                                    "body": {
+                                        "type": "Binary",
+                                        "op": ">",
+                                        "left": {
+                                            "type": "Identifier",
+                                            "name": "x",
+                                            "line": 3,
+                                            "col": 107
+                                        },
+                                        "right": {
+                                            "type": "NumberLit",
+                                            "value": "1",
+                                            "line": 3,
+                                            "col": 111
+                                        },
+                                        "line": 3,
+                                        "col": 107
+                                    },
+                                    "expressionBody": true,
+                                    "line": 3,
+                                    "col": 102
+                                }
+                            ],
+                            "line": 3,
+                            "col": 93
+                        },
+                        {
+                            "type": "Call",
+                            "callee": {
+                                "type": "Member",
+                                "object": {
+                                    "type": "Identifier",
+                                    "name": "xs",
+                                    "line": 3,
+                                    "col": 115
+                                },
+                                "name": "join",
+                                "line": 3,
+                                "col": 115
+                            },
+                            "args": [
+                                {
+                                    "type": "StringLit",
+                                    "value": "-",
+                                    "line": 3,
+                                    "col": 123
+                                }
+                            ],
+                            "line": 3,
+                            "col": 115
+                        },
+                        {
+                            "type": "Call",
+                            "callee": {
+                                "type": "Member",
+                                "object": {
+                                    "type": "Identifier",
+                                    "name": "xs",
+                                    "line": 3,
+                                    "col": 129
+                                },
+                                "name": "reduce",
+                                "line": 3,
+                                "col": 129
+                            },
+                            "args": [
+                                {
+                                    "type": "ArrowFunc",
+                                    "params": [
+                                        {
+                                            "name": "a",
+                                            "paramType": null
+                                        },
+                                        {
+                                            "name": "x",
+                                            "paramType": null
+                                        }
+                                    ],
+                                    "body": {
+                                        "type": "Binary",
+                                        "op": "+",
+                                        "left": {
+                                            "type": "Identifier",
+                                            "name": "a",
+                                            "line": 3,
+                                            "col": 149
+                                        },
+                                        "right": {
+                                            "type": "Identifier",
+                                            "name": "x",
+                                            "line": 3,
+                                            "col": 153
+                                        },
+                                        "line": 3,
+                                        "col": 149
+                                    },
+                                    "expressionBody": true,
+                                    "line": 3,
+                                    "col": 139
+                                },
+                                {
+                                    "type": "NumberLit",
+                                    "value": "0",
+                                    "line": 3,
+                                    "col": 156
+                                }
+                            ],
+                            "line": 3,
+                            "col": 129
+                        }
+                    ],
+                    "line": 3,
+                    "col": 8
+                },
+                "line": 3,
+                "col": 1
+            }
+        ],
+        "line": 1,
+        "col": 1
+    },
+    "map-entry-wins-over-member": {
+        "type": "Program",
+        "body": [
+            {
+                "type": "VarDecl",
+                "kind": "const",
+                "name": "m",
+                "varType": null,
+                "init": {
+                    "type": "MapLit",
+                    "entries": [
+                        {
+                            "key": "keys",
+                            "value": {
+                                "type": "NumberLit",
+                                "value": "5",
+                                "line": 1,
+                                "col": 18
+                            }
+                        }
+                    ],
+                    "line": 1,
+                    "col": 11
+                },
+                "line": 1,
+                "col": 1
+            },
+            {
+                "type": "VarDecl",
+                "kind": "const",
+                "name": "n",
+                "varType": null,
+                "init": {
+                    "type": "MapLit",
+                    "entries": [
+                        {
+                            "key": "a",
+                            "value": {
+                                "type": "NumberLit",
+                                "value": "1",
+                                "line": 2,
+                                "col": 15
+                            }
+                        }
+                    ],
+                    "line": 2,
+                    "col": 11
+                },
+                "line": 2,
+                "col": 1
+            },
+            {
+                "type": "Return",
+                "value": {
+                    "type": "ListLit",
+                    "elements": [
+                        {
+                            "type": "Member",
+                            "object": {
+                                "type": "Identifier",
+                                "name": "m",
+                                "line": 3,
+                                "col": 9
+                            },
+                            "name": "keys",
+                            "line": 3,
+                            "col": 9
+                        },
+                        {
+                            "type": "Call",
+                            "callee": {
+                                "type": "Member",
+                                "object": {
+                                    "type": "Identifier",
+                                    "name": "n",
+                                    "line": 3,
+                                    "col": 17
+                                },
+                                "name": "keys",
+                                "line": 3,
+                                "col": 17
+                            },
+                            "args": [],
+                            "line": 3,
+                            "col": 17
+                        },
+                        {
+                            "type": "Member",
+                            "object": {
+                                "type": "Identifier",
+                                "name": "n",
+                                "line": 3,
+                                "col": 27
+                            },
+                            "name": "size",
+                            "line": 3,
+                            "col": 27
+                        },
+                        {
+                            "type": "Call",
+                            "callee": {
+                                "type": "Member",
+                                "object": {
+                                    "type": "Identifier",
+                                    "name": "n",
+                                    "line": 3,
+                                    "col": 35
+                                },
+                                "name": "has",
+                                "line": 3,
+                                "col": 35
+                            },
+                            "args": [
+                                {
+                                    "type": "StringLit",
+                                    "value": "a",
+                                    "line": 3,
+                                    "col": 41
+                                }
+                            ],
+                            "line": 3,
+                            "col": 35
+                        },
+                        {
+                            "type": "Member",
+                            "object": {
+                                "type": "Identifier",
+                                "name": "n",
+                                "line": 3,
+                                "col": 47
+                            },
+                            "name": "missing",
+                            "line": 3,
+                            "col": 47
+                        }
+                    ],
+                    "line": 3,
+                    "col": 8
+                },
+                "line": 3,
+                "col": 1
+            }
+        ],
+        "line": 1,
+        "col": 1
+    },
+    "number-member-and-bound-method": {
+        "type": "Program",
+        "body": [
+            {
+                "type": "VarDecl",
+                "kind": "const",
+                "name": "t",
+                "varType": null,
+                "init": {
+                    "type": "Member",
+                    "object": {
+                        "type": "StringLit",
+                        "value": "ab",
+                        "line": 1,
+                        "col": 11
+                    },
+                    "name": "endsWith",
+                    "line": 1,
+                    "col": 11
+                },
+                "line": 1,
+                "col": 1
+            },
+            {
+                "type": "Return",
+                "value": {
+                    "type": "ListLit",
+                    "elements": [
+                        {
+                            "type": "Call",
+                            "callee": {
+                                "type": "Member",
+                                "object": {
+                                    "type": "NumberLit",
+                                    "value": "12.5",
+                                    "line": 2,
+                                    "col": 10
+                                },
+                                "name": "toFixed",
+                                "line": 2,
+                                "col": 10
+                            },
+                            "args": [
+                                {
+                                    "type": "NumberLit",
+                                    "value": "2",
+                                    "line": 2,
+                                    "col": 24
+                                }
+                            ],
+                            "line": 2,
+                            "col": 10
+                        },
+                        {
+                            "type": "Call",
+                            "callee": {
+                                "type": "Identifier",
+                                "name": "t",
+                                "line": 2,
+                                "col": 28
+                            },
+                            "args": [
+                                {
+                                    "type": "StringLit",
+                                    "value": "b",
+                                    "line": 2,
+                                    "col": 30
+                                }
+                            ],
+                            "line": 2,
+                            "col": 28
+                        }
+                    ],
+                    "line": 2,
+                    "col": 8
+                },
+                "line": 2,
+                "col": 1
+            }
+        ],
+        "line": 1,
+        "col": 1
+    },
+    "unknown-member": {
+        "type": "Program",
+        "body": [
+            {
+                "type": "Return",
+                "value": {
+                    "type": "Call",
+                    "callee": {
+                        "type": "Member",
+                        "object": {
+                            "type": "StringLit",
+                            "value": "ab",
+                            "line": 1,
+                            "col": 8
+                        },
+                        "name": "nope",
+                        "line": 1,
+                        "col": 8
+                    },
+                    "args": [],
+                    "line": 1,
+                    "col": 8
+                },
+                "line": 1,
+                "col": 1
+            }
+        ],
+        "line": 1,
+        "col": 1
     }
 }
