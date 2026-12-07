@@ -73,7 +73,10 @@ final class HostGlobals
                 'table' => $this->native('ui.table', null, fn ($a) => $this->show(['kind' => 'table', 'rows' => Swl::toPhp($a[0]), 'columns' => Swl::toPhp($a[1] ?? null)])),
                 'list' => $this->native('ui.list', 1, fn ($a) => $this->show(['kind' => 'list', 'items' => Swl::toPhp($a[0])])),
             ]),
-            'ask' => $this->native('ask', 1, fn ($a) => $this->show(['kind' => 'ask', 'form' => Swl::toPhp($a[0])])),
+            // ask(form, carried?) (disposable helpers 06e): the next form to show, and what this step established for it.
+            // `carried` is the HOST's to keep and hand the next step (Runner::run's $carried); a host never sends it
+            // to the browser and never takes it back from one.
+            'ask' => $this->native('ask', null, fn ($a) => $this->show(['kind' => 'ask', 'form' => Swl::toPhp($a[0] ?? null), 'carried' => Swl::toPhp($a[1] ?? null)])),
             'today' => $this->native('today', 0, fn () => $this->host->today()),
             'money' => new PslMap([
                 'format' => $this->native('money.format', 2, fn ($a) => $a[0] instanceof Decimal && is_string($a[1]) ? $this->host->formatMoney($a[0], $a[1]) : null),

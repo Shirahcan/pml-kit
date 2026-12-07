@@ -38,6 +38,25 @@ return [me.name, today(), input.note]', Runner::DRY, ['note' => 'hi']);
         $this->assertSame([['kind' => 'say', 'text' => '2 open, first for Maria Garcia, fee $100 CAD']], $r['ui']);
     }
 
+    public function test_ask_names_the_next_form_and_what_it_carries_and_the_next_step_reads_carried(): void
+    {
+        $first = $this->runSwl('const c = db.case.first({status: "open"})
+ui.say(`Found ${c.client.name}`)
+ask("rename", {case_id: c.id})');
+
+        $this->assertTrue($first['ok'], json_encode($first['error']));
+        $this->assertSame('ask', $first['ui'][1]['kind']);
+        $this->assertSame('rename', $first['ui'][1]['form']);
+        $this->assertArrayHasKey('case_id', $first['ui'][1]['carried']);
+
+        $next = Runner::run((new Parser)->parseProgram('return carried.case_id'), $this->host, [], Runner::DRY, null, ['case_id' => 'c-1']);
+        $this->assertSame('c-1', $next['value']);
+
+        $alone = $this->runSwl('return carried.case_id');
+        $this->assertTrue($alone['ok'], json_encode($alone['error']));
+        $this->assertNull($alone['value']);
+    }
+
     public function test_a_dry_run_never_commits_and_a_live_run_does(): void
     {
         $source = 'const c = db.case.find("c1")

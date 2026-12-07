@@ -27,14 +27,14 @@ final class Runner
      *               changes: list<array<string, mixed>>, notifications: list<array<string, mixed>>, error: ?array<string, mixed>,
      *               fieldErrors: array<string, string>, exception: ?\Throwable, stranded: list<array<string, mixed>>}
      */
-    public static function run(array $program, Host $host, array $inputs = [], string $mode = self::DRY, ?Limits $limits = null): array
+    public static function run(array $program, Host $host, array $inputs = [], string $mode = self::DRY, ?Limits $limits = null, array $carried = []): array
     {
         $limits ??= new Limits;
         $state = new RunState($limits);
         $outcome = ['value' => null, 'error' => null, 'exception' => null, 'fieldErrors' => []];
 
-        self::inTransaction($host, $mode === self::LIVE, $outcome, function () use ($program, $host, $inputs, $limits, $state, $mode, &$outcome) {
-            [$evaluator, $env, $recorder, $globals] = self::prepare($host, $limits, $state, $mode !== self::LIVE);
+        self::inTransaction($host, $mode === self::LIVE, $outcome, function () use ($program, $host, $inputs, $limits, $state, $mode, $carried, &$outcome) {
+            [$evaluator, $env, $recorder, $globals] = self::prepare($host, $limits, $state, $mode !== self::LIVE, $carried);
             [$declarations, $rest] = Inputs::split($program['body']);
             self::must($evaluator->runIn($declarations, $env), $outcome);
 
@@ -113,14 +113,16 @@ final class Runner
     }
 
     /** @return array{0: Evaluator, 1: Environment, 2: PslMap, 3: HostGlobals} the evaluator, the run's scope, the `input` recorder, the host globals */
-    private static function prepare(Host $host, Limits $limits, RunState $state, bool $dry): array
+    private static function prepare(Host $host, Limits $limits, RunState $state, bool $dry, array $carried = []): array
     {
         $globals = new HostGlobals($host, $state, $dry);
         $evaluator = new Evaluator(now: $host->today(), limits: $limits);
         $evaluator->records = fn (PslRecord $record, string $name) => $globals->member($record, $name);
         $env = new Environment;
         $recorder = new PslMap;
-        foreach (Stdlib::globals() + $globals->globals() + Inputs::globals() + ['input' => $recorder] as $name => $value) {
+        // `carried`: what the previous step passed through ask(form, carried); an empty map on a first step (06e).
+        $given = ['input' => $recorder, 'carried' => Swl::fromPhp($carried === [] ? new \stdClass : $carried)];
+        foreach (Stdlib::globals() + $globals->globals() + Inputs::globals() + $given as $name => $value) {
             $env->define((string) $name, $value, false);
         }
         $evaluator->start();
