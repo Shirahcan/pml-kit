@@ -86,8 +86,13 @@ final class Expression
     /**
      * The scope an expression reads, from a walk's flat saved values: `plan.total` becomes `plan` (a map) with `total`;
      * keys that are all digits make a list (`applicants.0.id` is `applicants[0].id`); a plain decimal string is a number
-     * and `true`/`false` are booleans; everything else is text. When a name is both a value and the head of dotted keys,
-     * the map wins.
+     * and `true`/`false` are booleans; everything else is text.
+     *
+     * ⚠ A NAME THAT HAS A VALUE OF ITS OWN READS AS THAT VALUE, and the dotted keys under it are left out (v0.59.1).
+     * Until then the map won, and a walk's fetch saves its answer as `total` PLUS `total.value` and `total.id`, so
+     * `{= total == due }` compared a map {value, id} with a number and was false for every fetched number (test box
+     * 2026-12-08: a plan of 2535.00 against 2535 due). A name with no value of its own (`plan.total`, `applicants.0.id`)
+     * still makes its map or list.
      *
      * @param  array<string, mixed>  $flat
      * @return array<string, mixed> PSL values by name
@@ -96,6 +101,9 @@ final class Expression
     {
         $tree = [];
         foreach ($flat as $key => $value) {
+            if (self::underAValue((string) $key, $flat)) {
+                continue;
+            }
             $parts = explode('.', (string) $key);
             $at = &$tree;
             foreach ($parts as $i => $part) {
@@ -114,6 +122,24 @@ final class Expression
         }
 
         return array_map([self::class, 'psl'], $tree);
+    }
+
+    /**
+     * Whether a dotted key sits under a name that has a value of its own (`total.id` under a saved `total`).
+     *
+     * @param  array<string, mixed>  $flat
+     */
+    private static function underAValue(string $key, array $flat): bool
+    {
+        $head = $key;
+        while (($cut = strrpos($head, '.')) !== false) {
+            $head = substr($head, 0, $cut);
+            if (array_key_exists($head, $flat) && $flat[$head] !== null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
