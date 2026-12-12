@@ -52,12 +52,35 @@ class LayoutDefinitionTest extends TestCase
         $this->assertSame($layout->toArray(), $again->toArray());
     }
 
+    public function test_a_layout_may_say_how_it_is_scored_and_keeps_it_through_a_round_trip(): void
+    {
+        $data = ['score' => ['ranges' => ['body_words' => ['max' => 1000, 'min' => 600], 'title_chars' => ['max' => 60]], 'pass' => 85, 'name' => 'Rank Math']] + $this->fullGuideShaped();
+        $layout = LayoutDefinition::fromArray($data);
+
+        $this->assertSame(['name' => 'Rank Math', 'pass' => 85, 'ranges' => ['body_words' => ['max' => 1000, 'min' => 600], 'title_chars' => ['max' => 60]]], $layout->score);
+        $this->assertSame($layout->toArray(), LayoutDefinition::fromArray($layout->toArray())->toArray());
+    }
+
+    public function test_a_layout_without_a_score_writes_no_score_key_so_its_fingerprint_is_unchanged(): void
+    {
+        $layout = LayoutDefinition::fromArray($this->fullGuideShaped());
+
+        $this->assertNull($layout->score);
+        $this->assertArrayNotHasKey('score', $layout->toArray());
+        $this->assertNull(LayoutDefinition::fromArray(['score' => null] + $this->fullGuideShaped())->score);
+    }
+
     /** @return array<string, array{0: callable(array): array, 1: string, 2: string}> */
     public static function mistakes(): array
     {
         return [
             'unknown kind' => [fn ($d) => ['kind' => 'page'] + $d, 'layout.kind', 'post'],
             'no parts' => [fn ($d) => ['parts' => []] + $d, 'layout.parts', 'at least one'],
+            'score with an unknown key' => [fn ($d) => ['score' => ['passmark' => 85]] + $d, 'layout.score.passmark', 'name, pass and ranges'],
+            'score pass over 100' => [fn ($d) => ['score' => ['pass' => 120]] + $d, 'layout.score.pass', '0 to 100'],
+            'score range not a known target' => [fn ($d) => ['score' => ['ranges' => ['word_count' => ['min' => 1]]]] + $d, 'layout.score.ranges.word_count', 'body_words'],
+            'score range min above max' => [fn ($d) => ['score' => ['ranges' => ['body_words' => ['min' => 900, 'max' => 600]]]] + $d, 'layout.score.ranges.body_words', 'cannot be above'],
+            'score range not a whole number' => [fn ($d) => ['score' => ['ranges' => ['meta_chars' => ['max' => '155']]]] + $d, 'layout.score.ranges.meta_chars.max', 'whole numbers'],
             'unknown part kind' => [function ($d) { $d['parts'][1]['kind'] = 'freeform'; return $d; }, 'layout.parts.1.kind', 'bound, fill'],
             'two parts, one name' => [function ($d) { $d['parts'][2]['key'] = 'hook'; return $d; }, 'layout.parts.2.key', 'Two parts'],
             'cta without a stage' => [function ($d) { unset($d['parts'][2]['stage']); return $d; }, 'layout.parts.2.stage', 'one stage'],

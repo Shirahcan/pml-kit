@@ -38,8 +38,17 @@ final class LayoutDefinition
     private const KEY = '/^[a-z][a-z0-9_-]{0,63}$/';
 
     /**
+     * The counted targets a layout's `score` may set (0.60.0, growth templates mirror A2): a 600-word news post and a
+     * 2,000-word guide are scored on their own numbers, not one product-wide setting. Each is {min?, max?}.
+     */
+    public const SCORE_RANGES = ['body_words', 'title_chars', 'meta_chars', 'url_chars', 'subject_chars', 'preheader_chars'];
+
+    /**
      * @param  list<array<string, mixed>>  $parts
      * @param  list<string>  $allowedFormats
+     * @param  array{name?: string, pass?: int, ranges?: array<string, array<string, int>>}|null  $score  how the
+     *         layout's check panel scores a document: its name ("Rank Math", "Email check"), pass mark and targets;
+     *         null = the product's own setting applies
      */
     private function __construct(
         public readonly string $key,
@@ -47,6 +56,7 @@ final class LayoutDefinition
         public readonly string $kind,
         public readonly array $parts,
         public readonly array $allowedFormats,
+        public readonly ?array $score = null,
     ) {}
 
     /**
@@ -86,7 +96,66 @@ final class LayoutDefinition
             self::key($format, "layout.allowed_formats.{$i}");
         }
 
-        return new self($key, $name, $kind, $parts, array_values(array_unique($formats)));
+        $score = array_key_exists('score', $data) && $data['score'] !== null ? self::score($data['score']) : null;
+
+        return new self($key, $name, $kind, $parts, array_values(array_unique($formats)), $score);
+    }
+
+    /**
+     * A layout's `score`: `name` (the check's name), `pass` (0 to 100) and `ranges` ({@see SCORE_RANGES}, each a
+     * {min?, max?} of whole numbers). Known keys only, so a typo is refused instead of silently scoring nothing.
+     *
+     * @return array{name?: string, pass?: int, ranges?: array<string, array<string, int>>}
+     */
+    private static function score(mixed $score): array
+    {
+        if (! is_array($score) || array_is_list($score) && $score !== []) {
+            throw new InvalidPmlException('"score" is an object: name, pass and ranges.', 'layout.score');
+        }
+
+        $out = [];
+
+        foreach ($score as $name => $value) {
+            if ($name === 'name') {
+                $out['name'] = self::text($value, 'layout.score.name');
+            } elseif ($name === 'pass') {
+                if (! is_int($value) || $value < 0 || $value > 100) {
+                    throw new InvalidPmlException('"pass" is a whole number from 0 to 100.', 'layout.score.pass');
+                }
+                $out['pass'] = $value;
+            } elseif ($name === 'ranges') {
+                if (! is_array($value) || array_is_list($value) && $value !== []) {
+                    throw new InvalidPmlException('"ranges" maps a target to its min and/or max.', 'layout.score.ranges');
+                }
+                $ranges = [];
+                foreach ($value as $target => $range) {
+                    if (! in_array($target, self::SCORE_RANGES, true)) {
+                        throw new InvalidPmlException('A score range is one of: '.implode(', ', self::SCORE_RANGES).'.', "layout.score.ranges.{$target}");
+                    }
+                    if (! is_array($range) || $range === []) {
+                        throw new InvalidPmlException('A score range has a min and/or a max.', "layout.score.ranges.{$target}");
+                    }
+                    foreach ($range as $bound => $n) {
+                        if (! in_array($bound, ['min', 'max'], true) || ! is_int($n) || $n < 0) {
+                            throw new InvalidPmlException('A score range\'s "min" and "max" are whole numbers.', "layout.score.ranges.{$target}.{$bound}");
+                        }
+                    }
+                    if (isset($range['min'], $range['max']) && $range['min'] > $range['max']) {
+                        throw new InvalidPmlException('A score range\'s "min" cannot be above its "max".', "layout.score.ranges.{$target}");
+                    }
+                    ksort($range);
+                    $ranges[$target] = $range;
+                }
+                ksort($ranges);
+                $out['ranges'] = $ranges;
+            } else {
+                throw new InvalidPmlException('"score" holds name, pass and ranges only.', "layout.score.{$name}");
+            }
+        }
+
+        ksort($out);
+
+        return $out;
     }
 
     /** @return array<string, mixed>|null */
@@ -180,7 +249,14 @@ final class LayoutDefinition
     /** The definition in one canonical form: the same layout always writes the same array. */
     public function toArray(): array
     {
-        return ['key' => $this->key, 'name' => $this->name, 'kind' => $this->kind, 'allowed_formats' => $this->allowedFormats, 'parts' => $this->parts];
+        $out = ['key' => $this->key, 'name' => $this->name, 'kind' => $this->kind, 'allowed_formats' => $this->allowedFormats, 'parts' => $this->parts];
+
+        // Written only when set, so every layout without a score keeps its exact canonical form (and fingerprint).
+        if ($this->score !== null) {
+            $out['score'] = $this->score;
+        }
+
+        return $out;
     }
 
     /**

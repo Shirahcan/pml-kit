@@ -135,6 +135,8 @@ final class LayoutFromDesign
             'key' => $key, 'name' => $name, 'kind' => $kind,
             'allowed_formats' => $from?->allowedFormats ?? [],
             'parts' => $parts,
+            // A template saved from its designer keeps how it is scored (0.60.0).
+            'score' => $from?->score,
         ]);
     }
 
