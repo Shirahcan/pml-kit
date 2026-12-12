@@ -27,7 +27,11 @@ use Shirahcan\Pml\PrimitiveSchema;
  */
 final class LayoutDefinition
 {
-    public const KINDS = ['post', 'email'];
+    /** `page` (0.67.0, growth templates mirror D3a): a landing page, so a waitlist page is a template, not a copy. */
+    public const KINDS = ['post', 'email', 'page'];
+
+    /** The form a `page` layout must hold somewhere, or visitors of a page made from it have no way to answer. */
+    public const PAGE_FORM = 'growth_form';
 
     public const PART_KINDS = ['bound', 'fill', 'repeat', 'cta', 'record'];
 
@@ -66,6 +70,12 @@ final class LayoutDefinition
     public const LIBRARY_POST_FIELDS = ['title' => 200, 'dek' => 500, 'answer' => 2000, 'meta_title' => 200, 'meta_description' => 200, 'focus_keyword' => 120];
 
     /**
+     * A finished PAGE template's own details (0.67.0): the landing page's headline, intro, the form's question and its
+     * button, which "Use template" gives the new page. Each a text of at most this many characters.
+     */
+    public const LIBRARY_PAGE_FIELDS = ['headline' => 200, 'intro' => 2000, 'question_label' => 200, 'button_label' => 60];
+
+    /**
      * @param  list<array<string, mixed>>  $parts
      * @param  list<string>  $allowedFormats
      * @param  array{name?: string, pass?: int, ranges?: array<string, array<string, int>>}|null  $score  how the
@@ -94,7 +104,7 @@ final class LayoutDefinition
         $kind = $data['kind'] ?? null;
 
         if (! in_array($kind, self::KINDS, true)) {
-            throw new InvalidPmlException('A layout is for a "post" or an "email".', 'layout.kind');
+            throw new InvalidPmlException('A layout is for a "post", an "email" or a "page".', 'layout.kind');
         }
 
         if (! is_array($data['parts'] ?? null) || $data['parts'] === [] || ! array_is_list($data['parts'])) {
@@ -108,6 +118,10 @@ final class LayoutDefinition
         }
 
         self::crossCheck($parts);
+
+        if ($kind === 'page' && ! self::holdsIn(array_merge(...array_column($parts, 'skeleton')), self::PAGE_FORM)) {
+            throw new InvalidPmlException('A page layout holds the sign-up form (growth_form) in one of its parts, or visitors have no way to answer.', 'layout.parts');
+        }
 
         $formats = $data['allowed_formats'] ?? [];
 
@@ -134,7 +148,7 @@ final class LayoutDefinition
     private static function library(mixed $library): array
     {
         if (! is_array($library) || array_is_list($library) && $library !== []) {
-            throw new InvalidPmlException('"library" is an object: category, audience, description, subject, preheader, examples_as_of and post.', 'layout.library');
+            throw new InvalidPmlException('"library" is an object: category, audience, description, subject, preheader, examples_as_of, post and page.', 'layout.library');
         }
 
         $out = [];
@@ -150,8 +164,21 @@ final class LayoutDefinition
                 $out['examples_as_of'] = self::date($value, 'layout.library.examples_as_of');
             } elseif ($name === 'post') {
                 $out['post'] = self::libraryPost($value);
+            } elseif ($name === 'page') {
+                if (! is_array($value) || array_is_list($value) && $value !== []) {
+                    throw new InvalidPmlException('"page" is an object: headline, intro, question_label and button_label.', 'layout.library.page');
+                }
+                $page = [];
+                foreach ($value as $field => $words) {
+                    if (! isset(self::LIBRARY_PAGE_FIELDS[$field])) {
+                        throw new InvalidPmlException('"page" holds headline, intro, question_label and button_label only.', "layout.library.page.{$field}");
+                    }
+                    $page[$field] = self::words($words, self::LIBRARY_PAGE_FIELDS[$field], "layout.library.page.{$field}");
+                }
+                ksort($page);
+                $out['page'] = $page;
             } else {
-                throw new InvalidPmlException('"library" holds category, audience, description, subject, preheader, examples_as_of and post only.', "layout.library.{$name}");
+                throw new InvalidPmlException('"library" holds category, audience, description, subject, preheader, examples_as_of, post and page only.', "layout.library.{$name}");
             }
         }
 
@@ -561,6 +588,18 @@ final class LayoutDefinition
         }
 
         return PrimitiveSchema::canonical($nodes);
+    }
+
+    /** @param  array<int, mixed>  $nodes */
+    private static function holdsIn(array $nodes, string $primitive): bool
+    {
+        foreach ($nodes as $node) {
+            if (is_array($node) && (($node['primitive'] ?? null) === $primitive || (is_array($node['children'] ?? null) && self::holdsIn($node['children'], $primitive)))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** References between parts point at real parts, in a shape the designer can honour. */

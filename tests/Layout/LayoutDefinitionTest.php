@@ -102,6 +102,24 @@ class LayoutDefinitionTest extends TestCase
         $this->assertSame($layout->toArray(), LayoutDefinition::fromArray($layout->toArray())->toArray());
     }
 
+    public function test_a_page_layout_holds_the_sign_up_form_and_carries_the_pages_own_words(): void
+    {
+        $data = [
+            'key' => 'waitlist', 'name' => 'Waitlist page', 'kind' => 'page',
+            'library' => ['page' => ['headline' => 'Join the Portify waitlist', 'button_label' => 'Join the Portify waitlist', 'question_label' => 'What do you need help with?']],
+            'parts' => [
+                ['key' => 'intro', 'label' => 'Intro', 'kind' => 'fill', 'skeleton' => [['primitive' => 'heading', 'props' => ['level' => 1, 'text' => 'Join the Portify waitlist']]]],
+                ['key' => 'signup', 'label' => 'Sign-up form', 'kind' => 'bound', 'locked' => true, 'skeleton' => [['primitive' => 'box', 'children' => [['primitive' => 'growth_form']]]]],
+            ],
+        ];
+        $layout = LayoutDefinition::fromArray($data, new PrimitiveSchema(new BlockSchema()));
+
+        $this->assertSame('page', $layout->kind);
+        $this->assertSame(['button_label' => 'Join the Portify waitlist', 'headline' => 'Join the Portify waitlist', 'question_label' => 'What do you need help with?'], $layout->library['page']);
+        $this->assertSame('growth_form', $layout->starter()[1]['children'][0]['primitive']);
+        $this->assertSame($layout->toArray(), LayoutDefinition::fromArray($layout->toArray())->toArray());
+    }
+
     /** @return array<string, array{0: callable(array): array, 1: string, 2: string}> */
     public static function mistakes(): array
     {
@@ -113,7 +131,10 @@ class LayoutDefinitionTest extends TestCase
             'library post cover without alt' => [fn ($d) => ['library' => ['post' => ['cover' => ['src' => 'https://x.test/a.jpg']]]] + $d, 'layout.library.post.cover', '{src, alt'],
             'library post fact without a review date' => [fn ($d) => ['library' => ['post' => ['facts' => [['text' => 'A fee']]]]] + $d, 'layout.library.post.facts.0.review_by', 'YYYY-MM-DD'],
             'library description too long' => [fn ($d) => ['library' => ['description' => str_repeat('a', 241)]] + $d, 'layout.library.description', '1 to 240'],
-            'unknown kind' => [fn ($d) => ['kind' => 'page'] + $d, 'layout.kind', 'post'],
+            'unknown kind' => [fn ($d) => ['kind' => 'flyer'] + $d, 'layout.kind', 'a "page"'],
+            'page without the sign-up form' => [fn ($d) => ['kind' => 'page'] + $d, 'layout.parts', 'sign-up form'],
+            'library page unknown key' => [fn ($d) => ['library' => ['page' => ['slug' => 'x']]] + $d, 'layout.library.page.slug', 'headline, intro'],
+            'library page button too long' => [fn ($d) => ['library' => ['page' => ['button_label' => str_repeat('a', 61)]]] + $d, 'layout.library.page.button_label', '60'],
             'no parts' => [fn ($d) => ['parts' => []] + $d, 'layout.parts', 'at least one'],
             'score with an unknown key' => [fn ($d) => ['score' => ['passmark' => 85]] + $d, 'layout.score.passmark', 'name, set, pass and ranges'],
             'score set not a known list' => [fn ($d) => ['score' => ['set' => 'linkedin']] + $d, 'layout.score.set', 'guide, news, email'],
