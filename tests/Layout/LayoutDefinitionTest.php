@@ -70,10 +70,24 @@ class LayoutDefinitionTest extends TestCase
         $this->assertNull(LayoutDefinition::fromArray(['score' => null] + $this->fullGuideShaped())->score);
     }
 
+    public function test_a_library_template_says_its_category_audience_and_when_its_figures_were_true(): void
+    {
+        $data = ['library' => ['examples_as_of' => '2026-11-22', 'description' => ' Three tips, the week in four lines. ', 'category' => 'Newsletter', 'audience' => 'Applicants']] + $this->fullGuideShaped();
+        $layout = LayoutDefinition::fromArray($data);
+
+        $this->assertSame(['audience' => 'Applicants', 'category' => 'Newsletter', 'description' => 'Three tips, the week in four lines.', 'examples_as_of' => '2026-11-22'], $layout->library);
+        $this->assertSame($layout->toArray(), LayoutDefinition::fromArray($layout->toArray())->toArray());
+        $this->assertArrayNotHasKey('library', LayoutDefinition::fromArray($this->fullGuideShaped())->toArray());
+    }
+
     /** @return array<string, array{0: callable(array): array, 1: string, 2: string}> */
     public static function mistakes(): array
     {
         return [
+            'library with an unknown key' => [fn ($d) => ['library' => ['tags' => 'x']] + $d, 'layout.library.tags', 'category, audience'],
+            'library date not a date' => [fn ($d) => ['library' => ['examples_as_of' => '22 Nov 2026']] + $d, 'layout.library.examples_as_of', 'YYYY-MM-DD'],
+            'library date impossible' => [fn ($d) => ['library' => ['examples_as_of' => '2026-02-30']] + $d, 'layout.library.examples_as_of', 'YYYY-MM-DD'],
+            'library description too long' => [fn ($d) => ['library' => ['description' => str_repeat('a', 241)]] + $d, 'layout.library.description', '1 to 240'],
             'unknown kind' => [fn ($d) => ['kind' => 'page'] + $d, 'layout.kind', 'post'],
             'no parts' => [fn ($d) => ['parts' => []] + $d, 'layout.parts', 'at least one'],
             'score with an unknown key' => [fn ($d) => ['score' => ['passmark' => 85]] + $d, 'layout.score.passmark', 'name, set, pass and ranges'],

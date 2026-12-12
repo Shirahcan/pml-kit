@@ -51,6 +51,13 @@ final class LayoutDefinition
     public const SCORE_SETS = ['guide', 'news', 'email'];
 
     /**
+     * What a finished library template says about itself (0.64.0, growth templates mirror D2): the Templates page's
+     * `category` chip, its `audience` and one-line `description`, and `examples_as_of` (Y-m-d), the date its example
+     * figures were true, so the page and designer can say "Figures as of 22 Nov 2026: check them". Each optional.
+     */
+    public const LIBRARY_FIELDS = ['category' => 60, 'audience' => 80, 'description' => 240];
+
+    /**
      * @param  list<array<string, mixed>>  $parts
      * @param  list<string>  $allowedFormats
      * @param  array{name?: string, pass?: int, ranges?: array<string, array<string, int>>}|null  $score  how the
@@ -64,6 +71,7 @@ final class LayoutDefinition
         public readonly array $parts,
         public readonly array $allowedFormats,
         public readonly ?array $score = null,
+        public readonly ?array $library = null,
     ) {}
 
     /**
@@ -105,7 +113,45 @@ final class LayoutDefinition
 
         $score = array_key_exists('score', $data) && $data['score'] !== null ? self::score($data['score']) : null;
 
-        return new self($key, $name, $kind, $parts, array_values(array_unique($formats)), $score);
+        $library = array_key_exists('library', $data) && $data['library'] !== null ? self::library($data['library']) : null;
+
+        return new self($key, $name, $kind, $parts, array_values(array_unique($formats)), $score, $library);
+    }
+
+    /**
+     * A layout's `library` ({@see LIBRARY_FIELDS} plus `examples_as_of`). Known keys only, so a typo is refused.
+     *
+     * @return array{category?: string, audience?: string, description?: string, examples_as_of?: string}
+     */
+    private static function library(mixed $library): array
+    {
+        if (! is_array($library) || array_is_list($library) && $library !== []) {
+            throw new InvalidPmlException('"library" is an object: category, audience, description and examples_as_of.', 'layout.library');
+        }
+
+        $out = [];
+
+        foreach ($library as $name => $value) {
+            if (isset(self::LIBRARY_FIELDS[$name])) {
+                $max = self::LIBRARY_FIELDS[$name];
+                if (! is_string($value) || trim($value) === '' || mb_strlen(trim($value)) > $max) {
+                    throw new InvalidPmlException("A library {$name} is 1 to {$max} characters.", "layout.library.{$name}");
+                }
+                $out[$name] = trim($value);
+            } elseif ($name === 'examples_as_of') {
+                $date = is_string($value) ? \DateTimeImmutable::createFromFormat('!Y-m-d', $value) : false;
+                if ($date === false || $date->format('Y-m-d') !== $value) {
+                    throw new InvalidPmlException('"examples_as_of" is a date written YYYY-MM-DD.', 'layout.library.examples_as_of');
+                }
+                $out['examples_as_of'] = $value;
+            } else {
+                throw new InvalidPmlException('"library" holds category, audience, description and examples_as_of only.', "layout.library.{$name}");
+            }
+        }
+
+        ksort($out);
+
+        return $out;
     }
 
     /**
@@ -266,6 +312,10 @@ final class LayoutDefinition
         // Written only when set, so every layout without a score keeps its exact canonical form (and fingerprint).
         if ($this->score !== null) {
             $out['score'] = $this->score;
+        }
+
+        if ($this->library !== null && $this->library !== []) {
+            $out['library'] = $this->library;
         }
 
         return $out;
