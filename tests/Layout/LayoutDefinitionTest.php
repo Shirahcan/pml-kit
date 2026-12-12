@@ -54,10 +54,10 @@ class LayoutDefinitionTest extends TestCase
 
     public function test_a_layout_may_say_how_it_is_scored_and_keeps_it_through_a_round_trip(): void
     {
-        $data = ['score' => ['ranges' => ['body_words' => ['max' => 1000, 'min' => 600], 'title_chars' => ['max' => 60]], 'pass' => 85, 'name' => 'Rank Math']] + $this->fullGuideShaped();
+        $data = ['score' => ['ranges' => ['body_words' => ['max' => 1000, 'min' => 600], 'title_chars' => ['max' => 60]], 'set' => 'news', 'pass' => 85, 'name' => 'Rank Math']] + $this->fullGuideShaped();
         $layout = LayoutDefinition::fromArray($data);
 
-        $this->assertSame(['name' => 'Rank Math', 'pass' => 85, 'ranges' => ['body_words' => ['max' => 1000, 'min' => 600], 'title_chars' => ['max' => 60]]], $layout->score);
+        $this->assertSame(['name' => 'Rank Math', 'pass' => 85, 'ranges' => ['body_words' => ['max' => 1000, 'min' => 600], 'title_chars' => ['max' => 60]], 'set' => 'news'], $layout->score);
         $this->assertSame($layout->toArray(), LayoutDefinition::fromArray($layout->toArray())->toArray());
     }
 
@@ -76,7 +76,8 @@ class LayoutDefinitionTest extends TestCase
         return [
             'unknown kind' => [fn ($d) => ['kind' => 'page'] + $d, 'layout.kind', 'post'],
             'no parts' => [fn ($d) => ['parts' => []] + $d, 'layout.parts', 'at least one'],
-            'score with an unknown key' => [fn ($d) => ['score' => ['passmark' => 85]] + $d, 'layout.score.passmark', 'name, pass and ranges'],
+            'score with an unknown key' => [fn ($d) => ['score' => ['passmark' => 85]] + $d, 'layout.score.passmark', 'name, set, pass and ranges'],
+            'score set not a known list' => [fn ($d) => ['score' => ['set' => 'linkedin']] + $d, 'layout.score.set', 'guide, news, email'],
             'score pass over 100' => [fn ($d) => ['score' => ['pass' => 120]] + $d, 'layout.score.pass', '0 to 100'],
             'score range not a known target' => [fn ($d) => ['score' => ['ranges' => ['word_count' => ['min' => 1]]]] + $d, 'layout.score.ranges.word_count', 'body_words'],
             'score range min above max' => [fn ($d) => ['score' => ['ranges' => ['body_words' => ['min' => 900, 'max' => 600]]]] + $d, 'layout.score.ranges.body_words', 'cannot be above'],

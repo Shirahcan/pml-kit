@@ -44,6 +44,13 @@ final class LayoutDefinition
     public const SCORE_RANGES = ['body_words', 'title_chars', 'meta_chars', 'url_chars', 'subject_chars', 'preheader_chars'];
 
     /**
+     * Which check list a layout's `score` uses (0.61.0, growth templates mirror B1b): the reference studio judges a guide,
+     * a news post and an email each on its own groups. Absent = the kind's usual list (guide for a post, email for an
+     * email); the scorer owns what each list holds.
+     */
+    public const SCORE_SETS = ['guide', 'news', 'email'];
+
+    /**
      * @param  list<array<string, mixed>>  $parts
      * @param  list<string>  $allowedFormats
      * @param  array{name?: string, pass?: int, ranges?: array<string, array<string, int>>}|null  $score  how the
@@ -118,6 +125,11 @@ final class LayoutDefinition
         foreach ($score as $name => $value) {
             if ($name === 'name') {
                 $out['name'] = self::text($value, 'layout.score.name');
+            } elseif ($name === 'set') {
+                if (! is_string($value) || ! in_array($value, self::SCORE_SETS, true)) {
+                    throw new InvalidPmlException('A score "set" is one of: '.implode(', ', self::SCORE_SETS).'.', 'layout.score.set');
+                }
+                $out['set'] = $value;
             } elseif ($name === 'pass') {
                 if (! is_int($value) || $value < 0 || $value > 100) {
                     throw new InvalidPmlException('"pass" is a whole number from 0 to 100.', 'layout.score.pass');
@@ -149,7 +161,7 @@ final class LayoutDefinition
                 ksort($ranges);
                 $out['ranges'] = $ranges;
             } else {
-                throw new InvalidPmlException('"score" holds name, pass and ranges only.', "layout.score.{$name}");
+                throw new InvalidPmlException('"score" holds name, set, pass and ranges only.', "layout.score.{$name}");
             }
         }
 
