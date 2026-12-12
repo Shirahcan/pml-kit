@@ -51,7 +51,7 @@ final class EmailProfileTest extends TestCase
         $design = [
             ['primitive' => 'form'],
             ['primitive' => 'box', 'style' => ['motion' => 'fade'], 'if' => ['$expr' => 'x']],
-            ['primitive' => 'grid', 'props' => ['columns' => 3]],
+            ['primitive' => 'grid', 'props' => ['columns' => 4]],
             ['primitive' => 'heading', 'props' => ['text' => 'Deep', 'level' => 4]],
             ['primitive' => 'image', 'props' => ['src' => '/relative.png']],
             ['primitive' => 'button', 'props' => ['label' => '', 'href' => 'javascript:x']],
@@ -63,6 +63,16 @@ final class EmailProfileTest extends TestCase
             $this->assertContains($code, $codes, "expected a {$code} refusal");
         }
         $this->assertStringContainsString('form cannot go in an email', EmailProfile::violations($design)[0]['text']);
+    }
+
+    public function test_three_columns_side_by_side_are_an_email_and_each_takes_a_third(): void
+    {
+        $tile = fn (string $v) => ['primitive' => 'box', 'children' => [['primitive' => 'heading', 'props' => ['text' => $v, 'level' => 2]]]];
+        $design = [['primitive' => 'grid', 'props' => ['columns' => 3], 'children' => [$tile('72'), $tile('384'), $tile('4')]]];
+
+        $this->assertSame([], EmailProfile::violations($design));
+        $html = (new \Shirahcan\Pml\Email\EmailBlocks(new \Shirahcan\Pml\Email\EmailStyle(new \Shirahcan\Pml\Email\NullBrand())))->blocks($design);
+        $this->assertSame(3, substr_count($html, 'class="pml-email-col" width="33%"'), 'three cells, a third each');
     }
 
     public function test_a_component_is_refused_by_name_never_passed_to_be_dropped(): void

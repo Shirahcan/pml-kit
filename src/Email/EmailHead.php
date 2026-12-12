@@ -8,7 +8,7 @@ namespace Shirahcan\Pml\Email;
  *  - DARK MODE: clients that honour `prefers-color-scheme` recolour the card AND every coloured box with the text
  *    (CLAUDE.md email rule E: a box whose background does not flip with its text is light-on-light, shipped twice).
  *    Each box carries `pml-email-box` on its table and cell, so this block reaches both.
- *  - A PHONE: the two columns stack below 620px.
+ *  - A PHONE: side-by-side columns (up to three) stack below 620px.
  *  - OUTLOOK (Windows): a fixed 600px ghost table, because it ignores max-width.
  *  - THE PREHEADER: the line an inbox shows after the subject, hidden in the email itself.
  */

@@ -45,8 +45,11 @@ final class EmailProfile
         'padding' => ['custom'],
     ];
 
-    /** Columns a mail client can lay out side by side (they stack on a phone). */
-    public const MAX_COLUMNS = 2;
+    /**
+     * Columns a mail client can lay out side by side (they stack on a phone, EmailHead). Three (0.62.0): a row of
+     * three figures or three story cards is a standard newsletter shape, about 180px each in a 600px email.
+     */
+    public const MAX_COLUMNS = 3;
 
     /** Heading levels an email uses: one title and two levels of section headings. */
     public const MAX_HEADING_LEVEL = 3;
