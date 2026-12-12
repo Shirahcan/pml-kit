@@ -53,9 +53,10 @@ final class LayoutDefinition
     /**
      * What a finished library template says about itself (0.64.0, growth templates mirror D2): the Templates page's
      * `category` chip, its `audience` and one-line `description`, and `examples_as_of` (Y-m-d), the date its example
-     * figures were true, so the page and designer can say "Figures as of 22 Nov 2026: check them". Each optional.
+     * figures were true, so the page and designer can say "Figures as of 22 Nov 2026: check them". An email template
+     * may also carry its finished `subject` and `preheader` (0.65.0), which "Use template" fills in. Each optional.
      */
-    public const LIBRARY_FIELDS = ['category' => 60, 'audience' => 80, 'description' => 240];
+    public const LIBRARY_FIELDS = ['category' => 60, 'audience' => 80, 'description' => 240, 'subject' => 150, 'preheader' => 150];
 
     /**
      * @param  list<array<string, mixed>>  $parts
@@ -126,7 +127,7 @@ final class LayoutDefinition
     private static function library(mixed $library): array
     {
         if (! is_array($library) || array_is_list($library) && $library !== []) {
-            throw new InvalidPmlException('"library" is an object: category, audience, description and examples_as_of.', 'layout.library');
+            throw new InvalidPmlException('"library" is an object: category, audience, description, subject, preheader and examples_as_of.', 'layout.library');
         }
 
         $out = [];
@@ -145,7 +146,7 @@ final class LayoutDefinition
                 }
                 $out['examples_as_of'] = $value;
             } else {
-                throw new InvalidPmlException('"library" holds category, audience, description and examples_as_of only.', "layout.library.{$name}");
+                throw new InvalidPmlException('"library" holds category, audience, description, subject, preheader and examples_as_of only.', "layout.library.{$name}");
             }
         }
 

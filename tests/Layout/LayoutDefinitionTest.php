@@ -78,6 +78,9 @@ class LayoutDefinitionTest extends TestCase
         $this->assertSame(['audience' => 'Applicants', 'category' => 'Newsletter', 'description' => 'Three tips, the week in four lines.', 'examples_as_of' => '2026-11-22'], $layout->library);
         $this->assertSame($layout->toArray(), LayoutDefinition::fromArray($layout->toArray())->toArray());
         $this->assertArrayNotHasKey('library', LayoutDefinition::fromArray($this->fullGuideShaped())->toArray());
+
+        $email = LayoutDefinition::fromArray(['library' => ['subject' => '3 things to check before the next draw', 'preheader' => 'Your CRS score may have changed.']] + $this->fullGuideShaped());
+        $this->assertSame(['preheader' => 'Your CRS score may have changed.', 'subject' => '3 things to check before the next draw'], $email->library);
     }
 
     /** @return array<string, array{0: callable(array): array, 1: string, 2: string}> */
