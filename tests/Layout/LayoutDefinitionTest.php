@@ -83,6 +83,25 @@ class LayoutDefinitionTest extends TestCase
         $this->assertSame(['preheader' => 'Your CRS score may have changed.', 'subject' => '3 things to check before the next draw'], $email->library);
     }
 
+    public function test_a_finished_post_template_carries_the_posts_own_details_and_dated_facts(): void
+    {
+        $post = [
+            'title' => 'LMIA wages: check the number before you post the job',
+            'answer' => 'Before you advertise a job for an LMIA, look up the wage on Job Bank.',
+            'cover' => ['alt' => 'A consultant meeting an employer', 'src' => '{{reference:LI.emp169}}'],
+            'facts' => [['source' => 'Job Bank', 'text' => 'The prevailing wage comes from Job Bank.', 'review_by' => '2027-05-22']],
+        ];
+        $layout = LayoutDefinition::fromArray(['library' => ['post' => $post]] + $this->fullGuideShaped());
+
+        $this->assertSame([
+            'answer' => $post['answer'],
+            'cover' => ['alt' => 'A consultant meeting an employer', 'src' => '{{reference:LI.emp169}}'],
+            'facts' => [['review_by' => '2027-05-22', 'source' => 'Job Bank', 'text' => 'The prevailing wage comes from Job Bank.']],
+            'title' => $post['title'],
+        ], $layout->library['post']);
+        $this->assertSame($layout->toArray(), LayoutDefinition::fromArray($layout->toArray())->toArray());
+    }
+
     /** @return array<string, array{0: callable(array): array, 1: string, 2: string}> */
     public static function mistakes(): array
     {
@@ -90,6 +109,9 @@ class LayoutDefinitionTest extends TestCase
             'library with an unknown key' => [fn ($d) => ['library' => ['tags' => 'x']] + $d, 'layout.library.tags', 'category, audience'],
             'library date not a date' => [fn ($d) => ['library' => ['examples_as_of' => '22 Nov 2026']] + $d, 'layout.library.examples_as_of', 'YYYY-MM-DD'],
             'library date impossible' => [fn ($d) => ['library' => ['examples_as_of' => '2026-02-30']] + $d, 'layout.library.examples_as_of', 'YYYY-MM-DD'],
+            'library post unknown key' => [fn ($d) => ['library' => ['post' => ['slug' => 'x']]] + $d, 'layout.library.post.slug', 'title, dek'],
+            'library post cover without alt' => [fn ($d) => ['library' => ['post' => ['cover' => ['src' => 'https://x.test/a.jpg']]]] + $d, 'layout.library.post.cover', '{src, alt'],
+            'library post fact without a review date' => [fn ($d) => ['library' => ['post' => ['facts' => [['text' => 'A fee']]]]] + $d, 'layout.library.post.facts.0.review_by', 'YYYY-MM-DD'],
             'library description too long' => [fn ($d) => ['library' => ['description' => str_repeat('a', 241)]] + $d, 'layout.library.description', '1 to 240'],
             'unknown kind' => [fn ($d) => ['kind' => 'page'] + $d, 'layout.kind', 'post'],
             'no parts' => [fn ($d) => ['parts' => []] + $d, 'layout.parts', 'at least one'],

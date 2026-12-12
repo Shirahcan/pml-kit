@@ -59,6 +59,13 @@ final class LayoutDefinition
     public const LIBRARY_FIELDS = ['category' => 60, 'audience' => 80, 'description' => 240, 'subject' => 150, 'preheader' => 150];
 
     /**
+     * A finished POST template's own details (0.66.0), which "Use template" gives the new post so it is ready to publish
+     * once its author is named: each a text of at most this many characters. `cover` is {src, alt, caption?} and
+     * `facts` lists {text, review_by (Y-m-d), source?}: every changeable figure the post quotes, with when to check it.
+     */
+    public const LIBRARY_POST_FIELDS = ['title' => 200, 'dek' => 500, 'answer' => 2000, 'meta_title' => 200, 'meta_description' => 200, 'focus_keyword' => 120];
+
+    /**
      * @param  list<array<string, mixed>>  $parts
      * @param  list<string>  $allowedFormats
      * @param  array{name?: string, pass?: int, ranges?: array<string, array<string, int>>}|null  $score  how the
@@ -127,7 +134,7 @@ final class LayoutDefinition
     private static function library(mixed $library): array
     {
         if (! is_array($library) || array_is_list($library) && $library !== []) {
-            throw new InvalidPmlException('"library" is an object: category, audience, description, subject, preheader and examples_as_of.', 'layout.library');
+            throw new InvalidPmlException('"library" is an object: category, audience, description, subject, preheader, examples_as_of and post.', 'layout.library');
         }
 
         $out = [];
@@ -140,13 +147,11 @@ final class LayoutDefinition
                 }
                 $out[$name] = trim($value);
             } elseif ($name === 'examples_as_of') {
-                $date = is_string($value) ? \DateTimeImmutable::createFromFormat('!Y-m-d', $value) : false;
-                if ($date === false || $date->format('Y-m-d') !== $value) {
-                    throw new InvalidPmlException('"examples_as_of" is a date written YYYY-MM-DD.', 'layout.library.examples_as_of');
-                }
-                $out['examples_as_of'] = $value;
+                $out['examples_as_of'] = self::date($value, 'layout.library.examples_as_of');
+            } elseif ($name === 'post') {
+                $out['post'] = self::libraryPost($value);
             } else {
-                throw new InvalidPmlException('"library" holds category, audience, description, subject, preheader and examples_as_of only.', "layout.library.{$name}");
+                throw new InvalidPmlException('"library" holds category, audience, description, subject, preheader, examples_as_of and post only.', "layout.library.{$name}");
             }
         }
 
@@ -209,6 +214,78 @@ final class LayoutDefinition
                 $out['ranges'] = $ranges;
             } else {
                 throw new InvalidPmlException('"score" holds name, set, pass and ranges only.', "layout.score.{$name}");
+            }
+        }
+
+        ksort($out);
+
+        return $out;
+    }
+
+    private static function date(mixed $value, string $path): string
+    {
+        $date = is_string($value) ? \DateTimeImmutable::createFromFormat('!Y-m-d', $value) : false;
+        if ($date === false || $date->format('Y-m-d') !== $value) {
+            throw new InvalidPmlException('A date is written YYYY-MM-DD.', $path);
+        }
+
+        return $value;
+    }
+
+    private static function words(mixed $value, int $max, string $path): string
+    {
+        if (! is_string($value) || trim($value) === '' || mb_strlen(trim($value)) > $max) {
+            throw new InvalidPmlException("This is 1 to {$max} characters.", $path);
+        }
+
+        return trim($value);
+    }
+
+    /**
+     * A finished post template's details ({@see LIBRARY_POST_FIELDS}, `cover`, `facts`). Known keys only.
+     *
+     * @return array<string, mixed>
+     */
+    private static function libraryPost(mixed $post): array
+    {
+        $path = 'layout.library.post';
+        if (! is_array($post) || array_is_list($post) && $post !== []) {
+            throw new InvalidPmlException('"post" is an object: title, dek, answer, meta_title, meta_description, focus_keyword, cover and facts.', $path);
+        }
+
+        $out = [];
+        foreach ($post as $name => $value) {
+            if (isset(self::LIBRARY_POST_FIELDS[$name])) {
+                $out[$name] = self::words($value, self::LIBRARY_POST_FIELDS[$name], "{$path}.{$name}");
+            } elseif ($name === 'cover') {
+                if (! is_array($value) || ! isset($value['src'], $value['alt']) || array_diff(array_keys($value), ['src', 'alt', 'caption']) !== []) {
+                    throw new InvalidPmlException('A cover is {src, alt, caption?}.', "{$path}.cover");
+                }
+                $cover = ['src' => self::words($value['src'], 255, "{$path}.cover.src"), 'alt' => self::words($value['alt'], 200, "{$path}.cover.alt")];
+                if (isset($value['caption'])) {
+                    $cover['caption'] = self::words($value['caption'], 300, "{$path}.cover.caption");
+                }
+                ksort($cover);
+                $out['cover'] = $cover;
+            } elseif ($name === 'facts') {
+                if (! is_array($value) || ! array_is_list($value) || count($value) > 30) {
+                    throw new InvalidPmlException('"facts" lists at most 30 facts.', "{$path}.facts");
+                }
+                $out['facts'] = array_map(function ($fact, int $i) use ($path) {
+                    $at = "{$path}.facts.{$i}";
+                    if (! is_array($fact) || array_diff(array_keys($fact), ['text', 'review_by', 'source']) !== []) {
+                        throw new InvalidPmlException('A fact is {text, review_by, source?}.', $at);
+                    }
+                    $f = ['text' => self::words($fact['text'] ?? null, 300, "{$at}.text"), 'review_by' => self::date($fact['review_by'] ?? null, "{$at}.review_by")];
+                    if (isset($fact['source'])) {
+                        $f['source'] = self::words($fact['source'], 300, "{$at}.source");
+                    }
+                    ksort($f);
+
+                    return $f;
+                }, $value, array_keys($value));
+            } else {
+                throw new InvalidPmlException('"post" holds title, dek, answer, meta_title, meta_description, focus_keyword, cover and facts only.', "{$path}.{$name}");
             }
         }
 
