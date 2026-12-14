@@ -131,7 +131,7 @@ class LayoutDefinitionTest extends TestCase
             'library post cover without alt' => [fn ($d) => ['library' => ['post' => ['cover' => ['src' => 'https://x.test/a.jpg']]]] + $d, 'layout.library.post.cover', '{src, alt'],
             'library post fact without a review date' => [fn ($d) => ['library' => ['post' => ['facts' => [['text' => 'A fee']]]]] + $d, 'layout.library.post.facts.0.review_by', 'YYYY-MM-DD'],
             'library description too long' => [fn ($d) => ['library' => ['description' => str_repeat('a', 241)]] + $d, 'layout.library.description', '1 to 240'],
-            'unknown kind' => [fn ($d) => ['kind' => 'flyer'] + $d, 'layout.kind', 'a "page"'],
+            'unknown kind' => [fn ($d) => ['kind' => 'flyer'] + $d, 'layout.kind', 'page, linkedin_post'],
             'page without the sign-up form' => [fn ($d) => ['kind' => 'page'] + $d, 'layout.parts', 'sign-up form'],
             'library page unknown key' => [fn ($d) => ['library' => ['page' => ['slug' => 'x']]] + $d, 'layout.library.page.slug', 'headline, intro'],
             'library page button too long' => [fn ($d) => ['library' => ['page' => ['button_label' => str_repeat('a', 61)]]] + $d, 'layout.library.page.button_label', '60'],

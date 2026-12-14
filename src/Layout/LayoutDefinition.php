@@ -2,6 +2,7 @@
 
 namespace Shirahcan\Pml\Layout;
 
+use Shirahcan\Pml\Channel\ChannelChecks;
 use Shirahcan\Pml\InvalidPmlException;
 use Shirahcan\Pml\PmlParser;
 use Shirahcan\Pml\PrimitiveSchema;
@@ -28,7 +29,19 @@ use Shirahcan\Pml\PrimitiveSchema;
 final class LayoutDefinition
 {
     /** `page` (0.67.0, growth templates mirror D3a): a landing page, so a waitlist page is a template, not a copy. */
-    public const KINDS = ['post', 'email', 'page'];
+    public const KINDS = ['post', 'email', 'page', ...self::CHANNEL_KINDS];
+
+    /**
+     * The channel kinds (0.70.0, growth templates mirror F3, owner 2026-12-13: "The LinkedIn, Google, etc should still be
+     * made available as templates"): one per {@see ChannelChecks::CHANNELS} channel, so the names and each channel's
+     * fields have ONE authority. A channel template has NO parts: its look is the channel's own frame (a LinkedIn post,
+     * a Google update), drawn by the product. What it carries is `library.channel`, the finished piece in that channel's
+     * fields, which "Use template" starts a channel piece from.
+     */
+    public const CHANNEL_KINDS = [ChannelChecks::LINKEDIN_POST, ChannelChecks::LINKEDIN_ARTICLE, ChannelChecks::GOOGLE_POST, ChannelChecks::MEDIUM];
+
+    /** The longest text one channel field may hold (a Medium body is the longest: about 2,000 words). */
+    public const CHANNEL_FIELD_MAX = 20000;
 
     /** The form a `page` layout must hold somewhere, or visitors of a page made from it have no way to answer. */
     public const PAGE_FORM = 'growth_form';
@@ -104,7 +117,11 @@ final class LayoutDefinition
         $kind = $data['kind'] ?? null;
 
         if (! in_array($kind, self::KINDS, true)) {
-            throw new InvalidPmlException('A layout is for a "post", an "email" or a "page".', 'layout.kind');
+            throw new InvalidPmlException('A layout is for one of: '.implode(', ', self::KINDS).'.', 'layout.kind');
+        }
+
+        if (in_array($kind, self::CHANNEL_KINDS, true)) {
+            return self::channelTemplate($key, $name, $kind, $data);
         }
 
         if (! is_array($data['parts'] ?? null) || $data['parts'] === [] || ! array_is_list($data['parts'])) {
@@ -141,11 +158,95 @@ final class LayoutDefinition
     }
 
     /**
+     * A channel template (0.70.0, F3): no parts, no writing formats, no score of its own (a channel piece is held to
+     * {@see ChannelChecks}); its `library` must carry `channel`, the finished piece in the kind's own fields.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private static function channelTemplate(string $key, string $name, string $kind, array $data): self
+    {
+        if (($data['parts'] ?? []) !== []) {
+            throw new InvalidPmlException('A channel template has no parts: its look is the channel\'s own frame. Put the piece in library.channel.', 'layout.parts');
+        }
+        if (($data['allowed_formats'] ?? []) !== [] || ($data['score'] ?? null) !== null) {
+            throw new InvalidPmlException('A channel template has no writing formats or score: a channel piece is held to its channel\'s checks.', 'layout.kind');
+        }
+
+        if (! is_array($data['library'] ?? null) || ! array_key_exists('channel', $data['library'])) {
+            throw new InvalidPmlException('A channel template carries its finished piece in library.channel.', 'layout.library.channel');
+        }
+        $library = self::library($data['library'], true);
+        $library['channel'] = self::libraryChannel($kind, $data['library']['channel']);
+        ksort($library);
+
+        return new self($key, $name, $kind, [], [], null, $library);
+    }
+
+    /**
+     * `library.channel`: the piece in the channel's fields ({@see ChannelChecks::CHANNELS}; a `[]` field is a list).
+     * A text field is a string; a list holds strings, or {heading, body} objects (a LinkedIn insight, an article
+     * section). Known fields only, so a typo is refused instead of silently never shown.
+     *
+     * @return array<string, string|list<string|array{heading: string, body: string}>>
+     */
+    private static function libraryChannel(string $kind, mixed $value): array
+    {
+        if (! is_array($value) || $value === [] || array_is_list($value)) {
+            throw new InvalidPmlException('library.channel is an object of the channel\'s fields.', 'layout.library.channel');
+        }
+
+        $fields = [];
+        foreach (ChannelChecks::CHANNELS[$kind] as $field) {
+            $fields[rtrim($field, '[]')] = str_ends_with($field, '[]');
+        }
+
+        $out = [];
+        foreach ($value as $field => $given) {
+            $at = "layout.library.channel.{$field}";
+            if (! array_key_exists($field, $fields)) {
+                throw new InvalidPmlException('A '.$kind.' piece holds: '.implode(', ', array_keys($fields)).'.', $at);
+            }
+            if (! $fields[$field]) {
+                $out[$field] = self::channelText($given, $at);
+
+                continue;
+            }
+            if (! is_array($given) || ! array_is_list($given)) {
+                throw new InvalidPmlException("\"{$field}\" is a list.", $at);
+            }
+            $out[$field] = array_map(function (mixed $item, int $i) use ($at): string|array {
+                if (is_array($item)) {
+                    if (array_diff(array_keys($item), ['heading', 'body']) !== []) {
+                        throw new InvalidPmlException('A list item is a text, or a heading and a body.', "{$at}.{$i}");
+                    }
+
+                    return ['heading' => self::channelText($item['heading'] ?? '', "{$at}.{$i}.heading", true), 'body' => self::channelText($item['body'] ?? null, "{$at}.{$i}.body")];
+                }
+
+                return self::channelText($item, "{$at}.{$i}");
+            }, $given, array_keys($given));
+        }
+        ksort($out);
+
+        return $out;
+    }
+
+    private static function channelText(mixed $value, string $at, bool $mayBeEmpty = false): string
+    {
+        if (! is_string($value) || (! $mayBeEmpty && trim($value) === '') || mb_strlen($value) > self::CHANNEL_FIELD_MAX) {
+            throw new InvalidPmlException('A channel field is a text of 1 to '.number_format(self::CHANNEL_FIELD_MAX).' characters.', $at);
+        }
+
+        // Kept as written: line breaks, arrows and emoji are the piece (a LinkedIn post's shape is its line breaks).
+        return $value;
+    }
+
+    /**
      * A layout's `library` ({@see LIBRARY_FIELDS} plus `examples_as_of`). Known keys only, so a typo is refused.
      *
      * @return array{category?: string, audience?: string, description?: string, examples_as_of?: string}
      */
-    private static function library(mixed $library): array
+    private static function library(mixed $library, bool $channel = false): array
     {
         if (! is_array($library) || array_is_list($library) && $library !== []) {
             throw new InvalidPmlException('"library" is an object: category, audience, description, subject, preheader, examples_as_of, post and page.', 'layout.library');
@@ -162,6 +263,9 @@ final class LayoutDefinition
                 $out[$name] = trim($value);
             } elseif ($name === 'examples_as_of') {
                 $out['examples_as_of'] = self::date($value, 'layout.library.examples_as_of');
+            } elseif ($name === 'channel' && $channel) {
+                // Read by channelTemplate(), which knows the kind's fields.
+                continue;
             } elseif ($name === 'post') {
                 $out['post'] = self::libraryPost($value);
             } elseif ($name === 'page') {
