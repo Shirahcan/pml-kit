@@ -12,6 +12,8 @@ final class EmailStyle
         'accent' => '#4361EE', 'on_accent' => '#FFFFFF', 'text' => '#1F2937', 'muted' => '#6B7280',
         'surface' => '#F3F4F6', 'border' => '#E5E7EB', 'page' => '#F2F2FF', 'card' => '#FFFFFF',
         'info' => '#2563EB', 'tip' => '#7C3AED', 'success' => '#15803D', 'warning' => '#B45309', 'danger' => '#B91C1C',
+        // The brand's strong colour and the words on it (a header band, F9b). The brand kit sets both.
+        'strong' => '#050351', 'on_strong' => '#FFFFFF',
     ];
 
     private const PADDING = ['none' => 0, 'compact' => 8, 'normal' => 16, 'spacious' => 32];
@@ -51,6 +53,19 @@ final class EmailStyle
     public function palette(): array
     {
         return $this->colors;
+    }
+
+    /**
+     * The same style for blocks drawn ON a band (F9b): every word, link and rule takes the colour that reads on the
+     * band (`on_<band>`), so a heading or a line of text inside a navy masthead is never dark on dark.
+     */
+    public function onBand(string $band): self
+    {
+        $on = $this->color('on_'.$band);
+        $copy = clone $this;
+        $copy->colors = [...$this->colors, 'text' => $on, 'muted' => $on, 'accent' => $on, 'border' => $on];
+
+        return $copy;
     }
 
     public function color(string $key): string

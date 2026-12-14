@@ -70,7 +70,7 @@ final class EmailParts
      *
      * @param  list<array<string, mixed>>  $nodes
      * @param  array<string, array{role?: string, nodes?: list<array<string, mixed>>}>  $parts
-     * @return list<array{role: string, nodes: list<array<string, mixed>>}>
+     * @return list<array{role: string, nodes: list<array<string, mixed>>, band?: ?string}>
      */
     public static function rows(array $nodes, array $parts): array
     {
@@ -85,7 +85,7 @@ final class EmailParts
             }
 
             $ref = (string) ($node['props']['ref'] ?? '');
-            $role = (string) ($parts[$ref]['role'] ?? self::ROLE_INLINE);
+            $role = self::role($node, $parts);
             $drawn = self::isLinked($node)
                 ? array_values((array) ($parts[$ref]['nodes'] ?? []))
                 : array_values((array) ($node['children'] ?? []));
@@ -96,7 +96,7 @@ final class EmailParts
                     $body = [];
                 }
                 if ($drawn !== []) {
-                    $rows[] = ['role' => $role, 'nodes' => $drawn];
+                    $rows[] = ['role' => $role, 'nodes' => $drawn, 'band' => self::band($node)];
                 }
 
                 continue;
@@ -110,6 +110,39 @@ final class EmailParts
         }
 
         return $rows;
+    }
+
+    /**
+     * Where a part draws. The product's standard part says it; a DETACHED part a template carries as its own (growth
+     * templates F9b: a newsletter's navy masthead, its social footer) may say it itself with `role`, since no standard
+     * part stands behind it.
+     *
+     * @param  array<string, mixed>  $node
+     * @param  array<string, mixed>  $parts
+     */
+    public static function role(array $node, array $parts): string
+    {
+        $ref = (string) ($node['props']['ref'] ?? '');
+        if (isset($parts[$ref]['role'])) {
+            return (string) $parts[$ref]['role'];
+        }
+        $own = (string) ($node['props']['role'] ?? '');
+
+        return ! self::isLinked($node) && in_array($own, self::BAND_ROLES, true) ? $own : self::ROLE_INLINE;
+    }
+
+    /** The roles a detached part may name for itself. */
+    public const BAND_ROLES = [self::ROLE_HEADER, self::ROLE_FOOTER];
+
+    /** The fills a header or footer row may take: `strong`, the brand kit's strong colour, edge to edge. */
+    public const BANDS = ['strong'];
+
+    /** @param  array<string, mixed>  $node */
+    public static function band(array $node): ?string
+    {
+        $band = (string) ($node['props']['band'] ?? '');
+
+        return in_array($band, self::BANDS, true) ? $band : null;
     }
 
     /**

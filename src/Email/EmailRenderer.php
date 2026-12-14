@@ -36,12 +36,7 @@ final class EmailRenderer
         $strip = ($config['missing'] ?? 'strip') !== 'keep';
 
         if (EmailParts::has($nodes)) {
-            $rows = '';
-            foreach (EmailParts::rows($nodes, $parts) as $row) {
-                $rows .= $this->row($row['role'], $blocks->blocks(EmailValues::fillTree($row['nodes'], $values, $strip)), $style);
-            }
-
-            return $this->page($rows, $brand, $config, $values, $strip, $style);
+            return $this->page($this->rows($nodes, $style, $values, $strip, $parts), $brand, $config, $values, $strip, $style);
         }
 
         [$nodes, $header, $footer] = [EmailValues::fillTree($nodes, $values, $strip), EmailValues::fillTree($header, $values, $strip), EmailValues::fillTree($footer, $values, $strip)];
@@ -53,9 +48,66 @@ final class EmailRenderer
         return $this->page($top.$body.$bottom, $brand, $config, $values, $strip, $style);
     }
 
-    /** One row of the card: the header, a body or the footer, each with the padding it has always had. */
-    private function row(string $role, string $html, EmailStyle $style): string
+    /**
+     * A design's rows ALONE, as one full-width table with no page around it (growth templates F9b): for a product that
+     * sends inside its own frame (its CASL footer, its tracking) but lets the template draw its own header band and
+     * footer. Unfilled values are filled as for {@see render()}, prepared HTML values included.
+     *
+     * @param  list<array<string, mixed>>  $nodes
+     * @param  array<string, scalar|null>  $values
+     * @param  array<string, array{role?: string, nodes?: list<array<string, mixed>>}>  $parts
+     */
+    public function card(array $nodes, EmailBrand $brand, array $values = [], array $parts = [], bool $strip = true): string
     {
+        $style = new EmailStyle($brand);
+        $html = '<table role="presentation" class="pml-email-card" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%">'
+            .$this->rows($nodes, $style, $values, $strip, $parts).'</table>';
+
+        return EmailValues::fillPrepared($html, $values, $strip);
+    }
+
+    /** True when a design draws a header or footer row of its own (so a product's own frame should step aside). */
+    public static function drawsOwnChrome(array $nodes, array $parts = []): bool
+    {
+        foreach ($nodes as $node) {
+            if (is_array($node) && ($node['primitive'] ?? null) === EmailParts::ELEMENT
+                && in_array(EmailParts::role($node, $parts), EmailParts::BAND_ROLES, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $nodes
+     * @param  array<string, scalar|null>  $values
+     * @param  array<string, mixed>  $parts
+     */
+    private function rows(array $nodes, EmailStyle $style, array $values, bool $strip, array $parts): string
+    {
+        $rows = '';
+        foreach (EmailParts::rows($nodes, $parts) as $row) {
+            $band = $row['band'] ?? null;
+            $blocks = new EmailBlocks($band !== null ? $style->onBand($band) : $style);
+            $rows .= $this->row($row['role'], $blocks->blocks(EmailValues::fillTree($row['nodes'], $values, $strip)), $style, $band);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * One row of the card: the header, a body or the footer, each with the padding it has always had. A BANDED header
+     * or footer (F9b) is filled edge to edge with the brand colour, its words in the colour that reads on it.
+     */
+    private function row(string $role, string $html, EmailStyle $style, ?string $band = null): string
+    {
+        if ($band !== null) {
+            $fill = 'background-color:'.$style->color($band).';color:'.$style->color('on_'.$band);
+
+            return '<tr><td class="pml-email-'.$role.' pml-email-band" style="padding:20px 32px;'.$fill.'">'.$html.'</td></tr>';
+        }
+
         return match ($role) {
             EmailParts::ROLE_HEADER => '<tr><td class="pml-email-header" style="padding:24px 32px 0">'.$html.'</td></tr>',
             EmailParts::ROLE_FOOTER => '<tr><td class="pml-email-footer" style="padding:16px 32px 28px;border-top:1px solid '.$style->color('border').'">'.$html.'</td></tr>',

@@ -267,6 +267,16 @@ final class EmailProfile
             $found[] = self::finding('part', $where, 'A customised part is empty. Remove it, or go back to the standard part.');
         }
 
+        // F9b: a template's own header or footer says where it draws, and may fill its row with the brand's strong colour.
+        $role = $node['props']['role'] ?? null;
+        if ($role !== null && ! in_array($role, [...EmailParts::BAND_ROLES, EmailParts::ROLE_INLINE], true)) {
+            $found[] = self::finding('part', $where, 'A part draws as the header, the footer or inline with the body.');
+        }
+        $band = $node['props']['band'] ?? null;
+        if ($band !== null && ! in_array($band, EmailParts::BANDS, true)) {
+            $found[] = self::finding('part', $where, 'A part\'s band is "strong" (the brand\'s strong colour), or none.');
+        }
+
         return $found;
     }
 
