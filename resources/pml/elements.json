@@ -13,7 +13,7 @@
         "image_size": ["xs", "sm", "md", "lg", "logo"],
         "direction": ["row", "column"],
         "provider": ["youtube", "vimeo"],
-        "type": ["bullet", "numbered", "check", "icon"],
+        "type": ["bullet", "numbered", "check", "icon", "steps", "benefits", "badges"],
         "layout": ["grid", "stack"],
         "shape": ["blob", "circle", "ring", "dots", "grid", "image"],
         "position": ["top-left", "top-right", "bottom-left", "bottom-right", "center"],
@@ -411,7 +411,8 @@
             "props": {
                 "icon": { "type": "enum", "values": "@icon" },
                 "title": { "type": "prose" },
-                "text": { "type": "prose" }
+                "text": { "type": "prose" },
+                "badge": { "type": "prose" }
             }
         },
         "table": {

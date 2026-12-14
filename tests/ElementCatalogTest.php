@@ -68,6 +68,8 @@ class ElementCatalogTest extends TestCase
             'markdown',
             // A form's own question labels.
             'situation_label', 'how_found_label', 'outcome_label',
+            // Growth templates mirror F2e: a list item's short mark (a tick, a province code) is read words too.
+            'badge',
         ];
 
         $this->assertEqualsCanonicalizing($prose, ElementCatalog::proseKeys());

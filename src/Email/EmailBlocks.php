@@ -152,7 +152,18 @@ final class EmailBlocks
      */
     private function listBlock(array $props, array $kids, string $font, bool $nested = false): string
     {
-        $tag = ($props['type'] ?? 'bullet') === 'numbered' ? 'ol' : 'ul';
+        if (! $nested) {
+            $drawn = match ($props['type'] ?? 'bullet') {
+                'steps' => $this->stepsBlock($kids, $font),
+                'benefits' => $this->benefitsBlock($kids, $font),
+                'badges' => $this->badgesBlock($kids, $font),
+                default => null,
+            };
+            if ($drawn !== null) {
+                return $drawn;
+            }
+        }
+        $tag = in_array($props['type'] ?? 'bullet', ['numbered', 'steps'], true) ? 'ol' : 'ul';
         $items = implode('', array_map(function (array $k) use ($font) {
             $p = (array) ($k['props'] ?? []);
             $title = trim((string) ($p['title'] ?? ''));
@@ -169,6 +180,90 @@ final class EmailBlocks
 
         // A nested list sits tight under its item's words; a top-level list keeps its paragraph spacing.
         return '<'.$tag.' style="margin:'.($nested ? '6px 0 0' : '0 0 14px').';padding-left:22px">'.$items.'</'.$tag.'>';
+    }
+
+    /**
+     * A `steps` list (growth templates mirror F2d): the reference newsletter's numbered circles. Each item is a row: a
+     * 28px accent circle holding its number, then its title as its own bold line over its words. A table, because a
+     * circle beside wrapping text is the one layout every mail client draws the same.
+     *
+     * @param  list<array<string, mixed>>  $kids
+     */
+    private function stepsBlock(array $kids, string $font): string
+    {
+        $rows = '';
+        foreach (array_values($kids) as $i => $k) {
+            [$title, $words] = $this->itemTitleAndWords($k);
+
+            $rows .= '<tr><td width="40" valign="top" style="padding:0 0 18px">'
+                .'<div style="width:28px;height:28px;border-radius:14px;background-color:'.$this->style->color('accent').';color:'.$this->style->color('on_accent').';text-align:center;line-height:28px;font-weight:800;'.$font.'">'.($i + 1).'</div></td>'
+                .'<td valign="top" style="padding:0 0 18px;'.$font.';font-size:15px;line-height:1.6;color:'.$this->style->color('text').'">'
+                .($title !== '' ? '<b style="display:block;font-size:16px;margin-bottom:2px">'.$title.'</b>' : '')
+                .$words.'</td></tr>';
+        }
+
+        return '<table role="presentation" class="pml-email-steps" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px">'.$rows.'</table>';
+    }
+
+    /**
+     * An item's title and words, the part every special list shares.
+     *
+     * @param  array<string, mixed>  $k
+     * @return array{0: string, 1: string, 2: string} [title escaped, words as html, badge escaped]
+     */
+    private function itemTitleAndWords(array $k): array
+    {
+        $p = (array) ($k['props'] ?? []);
+        [$inline] = self::itemParts((array) ($k['children'] ?? []));
+
+        return [
+            self::h(trim((string) ($p['title'] ?? ''))),
+            $inline !== [] ? ltrim($this->inlines($inline), ' ') : self::h((string) ($p['text'] ?? '')),
+            self::h(trim((string) ($p['badge'] ?? ''))),
+        ];
+    }
+
+    /**
+     * A `benefits` list (mirror F2e): the reference promo's trio, side by side. Each item a tinted, rounded cell with its
+     * `badge` large on top (a short mark: a tick, a dollar sign), its title bold, then its words. A mail client that
+     * narrows the email stacks the cells (`pml-email-col`), as a grid does.
+     *
+     * @param  list<array<string, mixed>>  $kids
+     */
+    private function benefitsBlock(array $kids, string $font): string
+    {
+        $cells = [];
+        $width = $kids === [] ? 100 : (int) floor((100 - 2 * (count($kids) - 1)) / count($kids));
+        foreach ($kids as $k) {
+            [$title, $words, $badge] = $this->itemTitleAndWords($k);
+            $cells[] = '<td class="pml-email-col pml-email-box" width="'.$width.'%" valign="top" style="background-color:'.$this->style->color('surface').';border-radius:10px;padding:16px;'.$font.';font-size:14px;line-height:1.5;color:'.$this->style->color('text').'">'
+                .($badge !== '' ? '<div style="font-size:24px;line-height:1;margin-bottom:8px">'.$badge.'</div>' : '')
+                .($title !== '' ? '<b style="display:block;font-size:15px;margin-bottom:4px">'.$title.'</b>' : '')
+                .$words.'</td>';
+        }
+
+        return '<table role="presentation" class="pml-email-benefits" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px"><tr>'
+            .implode('<td width="2%"></td>', $cells).'</tr></table>';
+    }
+
+    /**
+     * A `badges` list (mirror F2e): the reference digest's rows. Each item its `badge` in a small dark pill (a province
+     * code, a tag), then its title bold and its words on the same line.
+     *
+     * @param  list<array<string, mixed>>  $kids
+     */
+    private function badgesBlock(array $kids, string $font): string
+    {
+        $rows = '';
+        foreach ($kids as $k) {
+            [$title, $words, $badge] = $this->itemTitleAndWords($k);
+            $rows .= '<tr><td width="52" valign="top" style="padding:0 0 16px">'
+                .($badge !== '' ? '<span style="display:inline-block;min-width:34px;text-align:center;background-color:'.$this->style->color('text').';color:'.$this->style->color('card').';border-radius:6px;padding:3px 6px;font-size:11px;font-weight:800;'.$font.'">'.$badge.'</span>' : '')
+                .'</td><td valign="top" style="padding:0 0 16px;'.$font.';font-size:15px;line-height:1.55;color:'.$this->style->color('text').'">'
+                .($title !== '' ? '<b>'.$title.'</b> ' : '').$words.'</td></tr>';
+        }
+
+        return '<table role="presentation" class="pml-email-badges" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px">'.$rows.'</table>';
     }
 
     /**

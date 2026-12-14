@@ -274,12 +274,17 @@ abstract class PmlSpecBase
         Lists - ALWAYS use <list> for a list (never Markdown "- " bullets). ONE tag, a type axis,
         holding list-item children. A CHECKLIST (type=check, real checkmarks) and an ICON list
         (type=icon, icon cards) can ONLY be made this way - Markdown cannot draw either.
-          <list heading="..." type="bullet|numbered|check|icon">
+          <list heading="..." type="bullet|numbered|check|icon|steps|benefits|badges">
             <list-item text="a bullet, numbered, or checked line"/>
             <list-item icon="check-circle" title="For type=icon" text="each item is an icon card"/>
           </list>
           type=icon draws cards (icon + title + text); bullet/numbered/check draw a marked line from
           each item's text. list-item icons use the allowed names above.
+          type=steps draws each item's number in an accent circle, its title on its own bold line over
+          its text (a "how it works" sequence). type=benefits draws the items side by side as tinted
+          cells, each with its badge large on top (a short mark: badge="✓"), then title and text.
+          type=badges draws rows, each item's badge in a small dark pill (badge="BC"), then its bold
+          title and its text on the same line.
         Table - for genuinely TABULAR data (a fee schedule, a comparison), not for page layout (use
         <grid> for layout). Strict nesting: a <table> holds <row>s, a <row> holds <cell>s, a <cell>
         holds ordinary content. Mark a heading cell with a bare `header` (renders a real table
