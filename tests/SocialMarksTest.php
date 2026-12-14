@@ -46,6 +46,12 @@ class SocialMarksTest extends TestCase
         $this->assertSame(['name' => 'linkedin', 'frame' => 'circle', 'label' => 'LinkedIn'], $icon['props']);
     }
 
+    public function test_the_sign_up_form_has_the_outlined_look_of_the_reference_page(): void
+    {
+        // F2c: tall square outlined fields over a square display-serif button (growth-ui `LandingForm look`).
+        $this->assertSame(['default', 'outlined'], ElementCatalog::enumValues(ElementCatalog::prop('growth_form', 'look')));
+    }
+
     public function test_an_unknown_frame_is_refused(): void
     {
         $this->expectException(\Shirahcan\Pml\InvalidPmlException::class);

@@ -29,6 +29,7 @@
         "date_kind": ["published", "updated", "verified"],
         "icon": ["check-circle", "star", "heart", "globe", "briefcase", "clock", "file-text", "users", "award", "message-circle", "map-pin", "phone", "clipboard-check", "send", "facebook", "instagram", "linkedin", "x", "youtube", "website"],
         "icon_frame": ["none", "circle"],
+        "form_look": ["default", "outlined"],
         "field_kind": ["text", "email", "tel", "textarea", "select", "checkbox", "number", "date"],
         "form_layout": ["stacked", "inline", "prompt"],
         "code_language": ["plaintext", "json", "bash", "html", "css", "javascript", "typescript", "php", "python", "sql", "yaml", "xml", "markdown"]
@@ -391,7 +392,9 @@
         },
         "growth_form": {
             "container": false,
-            "props": {}
+            "props": {
+                "look": { "type": "enum", "values": "@form_look" }
+            }
         },
         "list": {
             "container": true,
