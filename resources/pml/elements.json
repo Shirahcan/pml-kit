@@ -27,7 +27,8 @@
         "tone": ["info", "tip", "warning", "success", "danger"],
         "depth": ["2", "3"],
         "date_kind": ["published", "updated", "verified"],
-        "icon": ["check-circle", "star", "heart", "globe", "briefcase", "clock", "file-text", "users", "award", "message-circle", "map-pin", "phone", "clipboard-check", "send"],
+        "icon": ["check-circle", "star", "heart", "globe", "briefcase", "clock", "file-text", "users", "award", "message-circle", "map-pin", "phone", "clipboard-check", "send", "facebook", "instagram", "linkedin", "x", "youtube", "website"],
+        "icon_frame": ["none", "circle"],
         "field_kind": ["text", "email", "tel", "textarea", "select", "checkbox", "number", "date"],
         "form_layout": ["stacked", "inline", "prompt"],
         "code_language": ["plaintext", "json", "bash", "html", "css", "javascript", "typescript", "php", "python", "sql", "yaml", "xml", "markdown"]
@@ -88,6 +89,7 @@
             "container": true,
             "category": "inline",
             "holds": "inline",
+            "also_holds": ["icon"],
             "props": {
                 "href": { "type": "url" }
             }
@@ -169,7 +171,9 @@
         "icon": {
             "container": false,
             "props": {
-                "name": { "type": "enum", "values": "@icon" }
+                "name": { "type": "enum", "values": "@icon" },
+                "frame": { "type": "enum", "values": "@icon_frame" },
+                "label": { "type": "prose" }
             }
         },
         "button": {

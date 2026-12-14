@@ -248,6 +248,9 @@ abstract class PmlSpecBase
           <video provider="youtube|vimeo" id="the-video-id" title="describe it"/> - a safe embedded
             video; use the video ID only (e.g. dQw4w9WgXcQ), never a full URL.
           <icon name="..."/> - one of: {$icons}
+            The social marks (facebook, instagram, linkedin, x, youtube, website) go inside a <link> to the
+            profile, with frame="circle" (a white mark on a round badge) and label="LinkedIn" so a screen
+            reader names the link.
           <divider size="sm|md|lg"/> - a hairline rule.    <spacer size="sm|md|lg"/> - blank vertical space.
           anchor="who-can-apply" on a heading or container gives it a link name (lowercase letters,
             digits, hyphens) for #links; every heading gets one automatically, so set it only when a

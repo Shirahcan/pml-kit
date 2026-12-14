@@ -51,7 +51,9 @@ class ElementCatalogTest extends TestCase
         $this->assertSame(['primary', 'outline', 'link', 'soft', 'ghost'], ElementCatalog::enumValues(ElementCatalog::prop('button', 'variant')));
         $this->assertSame(['stacked', 'inline', 'prompt'], ElementCatalog::enumValues(ElementCatalog::prop('form', 'layout')));
         $this->assertSame(['grid', 'stack'], ElementCatalog::enumValues(ElementCatalog::prop('testimonials', 'layout')));
-        $this->assertCount(14, ElementCatalog::enum('icon'));
+        // 14 glyphs + the 6 social marks a template's footer draws (growth templates mirror F2b).
+        $this->assertCount(20, ElementCatalog::enum('icon'));
+        $this->assertSame(['none', 'circle'], ElementCatalog::enumValues(ElementCatalog::prop('icon', 'frame')));
         $this->assertSame(ElementCatalog::enum('icon'), ElementCatalog::enumValues(ElementCatalog::prop('list_item', 'icon')));
     }
 
