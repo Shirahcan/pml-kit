@@ -89,7 +89,9 @@ class PrimitiveSchema
         // Which of the SITE's two fonts (2026-11-08): a heading may take the body font, a line the
         // heading font. Never a free family: the site keeps its own two. A mirrored page whose source
         // set its section headings in its text font came out all in the display font, a third wider.
-        'font' => ['heading', 'body'],
+        // 2026-12-13 (F2a): plus a template's own named faces, a CLOSED set ({@see TemplateFaces}), so a template can
+        // match its reference look (Nunito headline, Playfair button, Georgia essay) without a free family.
+        'font' => ['heading', 'body', 'rounded', 'display-serif', 'book-serif', 'light-sans'],
 
         // --- Border & effects. Border width + radius + shadow as closed presets; border_color is a
         // palette token (custom hex via STYLE_HEX_KEYS). A border colour only takes effect when

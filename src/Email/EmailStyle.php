@@ -98,8 +98,16 @@ final class EmailStyle
                 'on-accent' => 'on_accent', 'muted' => 'muted', 'accent' => 'accent', 'success' => 'success', 'danger' => 'danger', default => 'text',
             });
         }
+        // A template's own face (F2a): its email stack, and its own weight unless the element sets one. Declared after
+        // the block's base font-family, so it wins. The site pair (`heading` / `body`) stays the brand's one email font.
+        $face = \Shirahcan\Pml\TemplateFaces::get($style['font'] ?? null);
+        if ($face !== null) {
+            $rules[] = 'font-family:'.$face['email'];
+        }
         if (isset(self::WEIGHT[(string) ($style['font_weight'] ?? '')])) {
             $rules[] = 'font-weight:'.self::WEIGHT[(string) $style['font_weight']];
+        } elseif ($face !== null) {
+            $rules[] = 'font-weight:'.$face['weight'];
         }
         if (isset(self::LINE_HEIGHT[(string) ($style['line_height'] ?? '')])) {
             $rules[] = 'line-height:'.self::LINE_HEIGHT[(string) $style['line_height']];

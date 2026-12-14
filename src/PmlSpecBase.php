@@ -434,6 +434,9 @@ abstract class PmlSpecBase
             the heading font; never any other family). The payload's `fonts` names both and says which
             is a serif: when you match a picture or a source page, follow `fonts.matching` so a heading
             the source sets in a sans-serif is not drawn in a serif
+          font=rounded|display-serif|book-serif|light-sans (a TEMPLATE's own faces, only when a template's
+            reference look names them: rounded = Nunito Black headline, display-serif = Playfair Display,
+            book-serif = Georgia for long reading, light-sans = Helvetica Neue Light; each brings its own weight)
         BORDER & EFFECTS
           border=none|hairline|thin|thick  border-color=default|muted|accent
           radius=none|sm|md|lg|xl|full  shadow=none|sm|md|lg
