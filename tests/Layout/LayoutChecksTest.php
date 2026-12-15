@@ -67,6 +67,20 @@ class LayoutChecksTest extends TestCase
         $this->assertSame([], $result['findings']);
     }
 
+    /** 0.72.0: a new post starts with sample words; left as they are they hold Publish, a sample heading only warns. */
+    public function test_sample_words_left_in_a_part_hold_publish_and_a_sample_heading_warns(): void
+    {
+        $nodes = $this->complete();
+        $nodes[1] = self::marked('hook', [self::text('This part explains what the reader needs to know, in plain words.')]);
+        $nodes[3] = self::marked('section', [self::text('What changed this year')]);
+
+        $result = LayoutChecks::check($this->layout(), $nodes, ['title' => 'Canada Express Entry 2026']);
+
+        $this->assertFalse($result['mayPublish']);
+        $this->assertContains('layout.sample:hook', $this->rules($result, 'block'));
+        $this->assertContains('layout.sample_heading:section', $this->rules($result, 'warn'));
+    }
+
     public function test_a_part_the_layout_has_once_appearing_twice_holds_publish(): void
     {
         $twice = $this->complete();

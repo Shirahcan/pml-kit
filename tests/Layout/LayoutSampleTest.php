@@ -138,4 +138,31 @@ class LayoutSampleTest extends TestCase
 
         $this->assertContains('An approved LMIA is not a work permit.', self::strings($sample));
     }
+
+    /**
+     * Owner 2026-12-15: a new post starts with the template's sample words. fill() keeps the template's notes and leaves
+     * an unchosen picture unchosen (it is saved, not drawn), and replaces every bracketed guidance with sample words.
+     */
+    public function test_fill_gives_a_new_document_sample_words_and_keeps_its_notes_and_unchosen_pictures(): void
+    {
+        $starter = $this->fixture('post.full-guide.json')->starter();
+        $filled = LayoutSample::fill($starter);
+
+        $guidance = static fn (array $nodes) => array_values(array_filter(self::strings($nodes), static fn (string $s) => str_starts_with(trim($s), '[') && str_ends_with(trim($s), ']') && ! str_contains($s, 'photo')));
+        $this->assertNotSame([], $guidance($starter), 'the fixture starts with guidance');
+        $this->assertSame(self::hasComment($starter), self::hasComment($filled), 'the notes stay');
+        $this->assertNotContains(LayoutSample::PICTURE, self::strings($filled), 'a saved picture is never the sample marker');
+
+        $words = implode(' ', self::strings($filled));
+        $this->assertNotSame([], LayoutSample::sentencesIn($words), 'the sample sentences are there');
+        $this->assertSame(count($starter), count($filled), 'the same structure');
+    }
+
+    public function test_sample_words_are_recognised_and_a_writers_own_words_are_not(): void
+    {
+        $this->assertSame(['Each step is short, so the page is easy to follow.'], LayoutSample::sentencesIn('Intro. Each step is short, so the page is easy to follow.'));
+        $this->assertSame([], LayoutSample::sentencesIn('Each step is short and clear.'));
+        $this->assertTrue(LayoutSample::isSampleHeading(' What changed this year '));
+        $this->assertFalse(LayoutSample::isSampleHeading('What changed for Express Entry this year'));
+    }
 }

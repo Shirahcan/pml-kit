@@ -15,7 +15,8 @@ use Shirahcan\Pml\PmlParser;
  * Publishing is BLOCKED only for what would mislead a reader: a `[VERIFY` marker left anywhere (old posts), an open note
  * starting "VERIFY" (`layout.verify_note`, 0.27.3; a resolved one is settled), or a part still holding its template's
  * bracketed example words (`layout.unfilled`, 0.27.0: a post must never publish reading "[The question the post
- * answers]"). The claims compliance check is separate and blocks on its own.
+ * answers]"), or still holding the sample words a new document starts with (`layout.sample`, 0.72.0). The claims
+ * compliance check is separate and blocks on its own.
  *
  * Findings use the builder's preflight shape (pml-ui `DocumentFinding`: source, severity, rule, message, excerpt,
  * suggestion), plus `part` so the designer can jump to it.
@@ -70,10 +71,23 @@ final class LayoutChecks
 
             $examples = self::examples($part);
             $unfilled = [];
+            $samples = [];
+            $sampleHeadings = [];
 
             foreach ($at as $instance) {
                 foreach (self::leftExamples($examples, $instance['node']) as $example) {
                     $unfilled[$example] = true; // once per example per part, however many instances repeat it
+                }
+                // A new document starts with the template's sample words (LayoutSample::fill, 0.72.0); one left as it is
+                // would publish filler, so it holds Publish like a bracketed example does. A sample heading only warns:
+                // "What to do next" is also a heading a writer may choose.
+                foreach (self::words(['children' => self::withoutNotes([$instance['node']])]) as $value) {
+                    foreach (LayoutSample::sentencesIn($value) as $sentence) {
+                        $samples[$sentence] = true;
+                    }
+                    if (LayoutSample::isSampleHeading($value)) {
+                        $sampleHeadings[trim($value)] = true;
+                    }
                 }
 
                 foreach (self::ruleMisses($part, $instance['node']) as $miss) {
@@ -87,6 +101,12 @@ final class LayoutChecks
 
             foreach (array_keys($unfilled) as $example) {
                 $findings[] = ['excerpt' => $example] + self::finding('block', 'layout.unfilled', $part, "{$part['label']} still has the template's example words: \"{$example}\".", 'Write your own words in place of the bracketed example.');
+            }
+            foreach (array_keys($samples) as $sentence) {
+                $findings[] = ['excerpt' => $sentence] + self::finding('block', 'layout.sample', $part, "{$part['label']} still has the template's sample words: \"{$sentence}\".", 'Write your own words in place of the sample.');
+            }
+            foreach (array_keys($sampleHeadings) as $heading) {
+                $findings[] = ['excerpt' => $heading] + self::finding('warn', 'layout.sample_heading', $part, "{$part['label']} still has the template's sample heading: \"{$heading}\".", 'Name this section in your own words.');
             }
         }
 

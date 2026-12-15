@@ -46,6 +46,41 @@ final class LayoutSample
         return self::walk($layout->starter(), false, $count);
     }
 
+    /**
+     * What a NEW document made from a template starts with (owner 2026-12-15: "Start with template's content/sample
+     * words", asked for by the person who runs growth): the words its preview shows, so the writer edits a page that
+     * already reads like the template instead of a form of brackets. Unlike {@see self::nodes()} this is for SAVING:
+     * the template's notes stay (they say what each part is for), and a picture nobody has chosen stays unchosen, so
+     * the canvas draws the sample picture and the post's own checks still ask for a real one. Words a template keeps
+     * as examples are left as they are. Sample words left unchanged hold Publish ({@see LayoutChecks}, `layout.sample`).
+     *
+     * @param  list<mixed>  $nodes  a starter (guidance in brackets)
+     * @return list<mixed>
+     */
+    public static function fill(array $nodes): array
+    {
+        $count = 0;
+
+        return self::walk($nodes, false, $count, true);
+    }
+
+    /**
+     * The sample sentences still in a text, word for word (for the Publish check): each is a sentence only this class
+     * writes, so a match means the writer has not replaced it yet.
+     *
+     * @return list<string>
+     */
+    public static function sentencesIn(string $text): array
+    {
+        return array_values(array_filter(self::SENTENCES, static fn (string $s) => str_contains($text, $s)));
+    }
+
+    /** Is this whole text one of the sample headings? (A heading the writer has not renamed yet.) */
+    public static function isSampleHeading(string $text): bool
+    {
+        return in_array(trim($text), self::HEADINGS, true);
+    }
+
     /** A picture its author has not chosen yet: no address, or one still waiting for its variable (`{{hero_image_url}}`). */
     public static function isUnchosenPicture(mixed $src): bool
     {
@@ -83,11 +118,18 @@ final class LayoutSample
      * @param  list<mixed>  $nodes
      * @return list<array<string, mixed>>
      */
-    private static function walk(array $nodes, bool $inHeading, int &$count): array
+    private static function walk(array $nodes, bool $inHeading, int &$count, bool $keep = false): array
     {
         $out = [];
         foreach ($nodes as $node) {
-            if (! is_array($node) || PmlParser::isCommentNode($node)) {
+            if (! is_array($node)) {
+                continue;
+            }
+            if (PmlParser::isCommentNode($node)) {
+                if ($keep) {
+                    $out[] = $node; // fill(): the template's notes stay with the document
+                }
+
                 continue;
             }
             $primitive = (string) ($node['primitive'] ?? '');
@@ -97,11 +139,15 @@ final class LayoutSample
                 $node['props']['value'] = $heading ? self::heading($count++) : self::paragraph($node['props']['value'], $count++);
             }
             // An empty picture, or one still waiting for its variable ({{hero_image_url}}), draws the sample picture.
-            if ($primitive === 'image' && self::isUnchosenPicture($node['props']['src'] ?? '')) {
+            if (! $keep && $primitive === 'image' && self::isUnchosenPicture($node['props']['src'] ?? '')) {
                 $node['props']['src'] = self::PICTURE;
             }
             foreach ((array) ($node['props'] ?? []) as $prop => $value) {
                 if ($prop === 'value' || ! is_string($value) || ! self::isGuidance($value)) {
+                    continue;
+                }
+                // fill(): an unchosen picture's description stays its guidance, so the alt check still asks for one.
+                if ($keep && $prop === 'alt') {
                     continue;
                 }
                 $node['props'][$prop] = match (true) {
@@ -112,7 +158,7 @@ final class LayoutSample
                 };
             }
             if (is_array($node['children'] ?? null)) {
-                $node['children'] = self::walk($node['children'], $heading, $count);
+                $node['children'] = self::walk($node['children'], $heading, $count, $keep);
             }
             $out[] = $node;
         }
