@@ -102,6 +102,28 @@ final class EmailRendererTest extends TestCase
         $this->assertStringContainsString('padding:1px 6px;border-radius:4px">Draw alert</span>', $plain);
     }
 
+    /** O2 (reference founder's note): the author's initial in a 56 px circle, white on the accent. */
+    public function test_an_initial_is_a_sized_circle_holding_the_first_letter(): void
+    {
+        $html = (new EmailRenderer())->render([['primitive' => 'initial', 'props' => ['text' => 'shirah b.']]], $this->brand(), [], [], []);
+        $this->assertStringContainsString('width="56" height="56"', $html);
+        $this->assertStringContainsString('border-radius:50%;background-color:#4361EE;color:#FFFFFF;', $html);
+        $this->assertStringContainsString('>S</td>', $html);
+
+        $this->assertStringContainsString('width="72"', (new EmailRenderer())->render([['primitive' => 'initial', 'props' => ['text' => 'Ana', 'size' => 'lg']]], $this->brand(), [], [], []));
+        $this->assertStringNotContainsString('border-radius:50%', (new EmailRenderer())->render([['primitive' => 'initial', 'props' => ['text' => ' ']]], $this->brand(), [], [], []), 'no name, no circle');
+        $this->assertSame([], \Shirahcan\Pml\Email\EmailProfile::violations([['primitive' => 'initial', 'props' => ['text' => 'S']]]));
+
+        // Beside the name: `fit-rest` gives the circle only its own width.
+        $byline = [['primitive' => 'grid', 'props' => ['columns' => 2, 'split' => 'fit-rest', 'stack' => false], 'children' => [
+            ['primitive' => 'initial', 'props' => ['text' => 'Shirah']],
+            ['primitive' => 'p', 'children' => [['primitive' => 'text', 'props' => ['value' => 'Shirah, Founder']]]],
+        ]]];
+        $html = (new EmailRenderer())->render($byline, $this->brand(), [], [], []);
+        $this->assertMatchesRegularExpression('/width="1%".*>S<\/td>.*Shirah, Founder/s', $html);
+        $this->assertStringNotContainsString('class="pml-email-col"', $html, 'stack: false keeps it beside the name on a phone');
+    }
+
     public function test_real_mail_clients_get_dark_mode_a_preheader_outlook_and_a_phone_layout(): void
     {
         $html = (new EmailRenderer())->render(self::DESIGN, $this->brand(), ['preheader' => 'Your new time is inside'], self::HEADER, self::FOOTER);

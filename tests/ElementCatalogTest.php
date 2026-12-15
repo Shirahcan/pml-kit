@@ -17,7 +17,7 @@ class ElementCatalogTest extends TestCase
         $names = ElementCatalog::names();
 
         // These pin the facts a regression would most likely break; a new element changes the count on purpose.
-        $this->assertCount(81, $names);
+        $this->assertCount(82, $names); // 82: `initial` (an author's initial circle, 2026-12-16)
         $this->assertSame(['text', 'p', 'rich_text'], array_slice($names, 0, 3));
         $this->assertSame('caption', end($names));
         $this->assertEqualsCanonicalizing(

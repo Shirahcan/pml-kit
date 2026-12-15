@@ -25,7 +25,7 @@ final class EmailProfile
         'box', 'grid', 'header', 'footer',
         'heading', 'text', 'p', 'rich_text', 'span', 'strong', 'emphasis', 'small', 'mark', 'link', 'br', 'code',
         'list', 'list_item', 'blockquote', 'table', 'row', 'cell',
-        'divider', 'spacer', 'image', 'button', 'callout', 'pre',
+        'divider', 'spacer', 'image', 'button', 'callout', 'pre', 'initial',
         // A standard part (header, sign-off, footer) held in place: linked to the product's part, or a customised copy.
         EmailParts::ELEMENT,
     ];

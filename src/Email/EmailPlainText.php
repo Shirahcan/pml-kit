@@ -50,6 +50,8 @@ final class EmailPlainText
             'heading' => (string) ($props['text'] ?? ''),
             'button' => trim((string) ($props['label'] ?? '')).': '.trim((string) ($props['href'] ?? '')),
             'image' => '',
+            // The circle repeats the first letter of the name beside it: the plain text keeps the name only.
+            'initial' => '',
             'divider' => '----------',
             'spacer' => '',
             'pre' => (string) ($props['text'] ?? ''),

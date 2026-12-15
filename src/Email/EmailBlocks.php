@@ -49,6 +49,7 @@ final class EmailBlocks
             'list' => $this->listBlock($props, $kids, $font),
             'blockquote' => '<blockquote style="margin:0 0 14px;padding:4px 0 4px 14px;border-left:3px solid '.$this->style->color('border').';'.$font.';color:'.$this->style->color('muted').'">'.$this->blocks($kids).'</blockquote>',
             'table' => $this->table($kids, $font),
+            'initial' => $this->initial($props, $font),
             'divider' => '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:12px 0"><div style="border-top:1px solid '.$this->style->color('border').';height:1px;line-height:1px;font-size:1px">&nbsp;</div></td></tr></table>',
             'spacer' => '<div style="height:'.(['xs' => 8, 'sm' => 16, 'md' => 24, 'lg' => 40][(string) ($props['size'] ?? 'md')] ?? 24).'px;line-height:1px;font-size:1px">&nbsp;</div>',
             'image' => $this->image($props),
@@ -110,6 +111,13 @@ final class EmailBlocks
         // `stack: false` keeps the cells side by side on a phone too (the reference's spotlight never stacks).
         $stack = ($props['stack'] ?? true) !== false && ($props['stack'] ?? true) !== 'false';
         $class = $stack ? ' class="pml-email-col"' : '';
+        // `fit-rest` (O2): the first cell as wide as what it holds (an author's initial circle), the second the rest. A
+        // 1% cell grows to its content in every client; the 12 px gap is the cell's own padding.
+        if (($props['split'] ?? null) === 'fit-rest' && count($cols) === 2) {
+            return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="'.$css.'"><tr>'
+                .'<td'.$class.' width="1%" valign="middle" style="width:1%;white-space:nowrap;padding:0 12px 0 0">'.$this->block($cols[0]).'</td>'
+                .'<td'.$class.' valign="middle" style="padding:0">'.$this->block($cols[1]).'</td></tr></table>';
+        }
         $split = self::SPLITS[(string) ($props['split'] ?? '')] ?? null;
         if ($split !== null && count($cols) === 2) {
             [$a, $b] = $split;
@@ -124,6 +132,25 @@ final class EmailBlocks
         $cells = implode('', array_map(fn (array $k) => '<td'.$class.' width="'.$width.'%" valign="top" style="width:'.$width.'%;padding:0 8px">'.$this->block($k).'</td>', $cols));
 
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="'.$css.'"><tr>'.$cells.'</tr></table>';
+    }
+
+    /** An initial circle's diameter by size (the reference author circle is 56 px). */
+    public const INITIAL_PX = ['sm' => 40, 'md' => 56, 'lg' => 72];
+
+    /**
+     * A person's initial in a circle (O2, the reference founder's note): the first letter of `text`, white on the accent,
+     * as a fixed-size table cell, which every client sizes. Its colours are inline, so dark mode keeps it legible.
+     */
+    private function initial(array $props, string $font): string
+    {
+        $px = self::INITIAL_PX[(string) ($props['size'] ?? 'md')] ?? self::INITIAL_PX['md'];
+        $letter = mb_strtoupper(mb_substr(trim((string) ($props['text'] ?? '')), 0, 1));
+        if ($letter === '') {
+            return '';
+        }
+        $type = (int) round($px * 0.4);
+
+        return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px"><tr><td width="'.$px.'" height="'.$px.'" align="center" valign="middle" style="width:'.$px.'px;height:'.$px.'px;border-radius:50%;background-color:'.$this->style->color('accent').';color:'.$this->style->color('on_accent').';'.$font.';font-size:'.$type.'px;font-weight:700;line-height:'.$px.'px;text-align:center">'.self::h($letter).'</td></tr></table>';
     }
 
     private function heading(array $props, array $style, string $font): string

@@ -8,8 +8,9 @@
         "cta_button_corners": ["theme", "pill", "rounded", "square"],
         "variant": ["primary", "outline", "link", "soft", "ghost"],
         "columns": ["1", "2", "3", "4", "6", "12"],
-        "split": ["even", "narrow-wide", "wide-narrow"],
+        "split": ["even", "narrow-wide", "wide-narrow", "fit-rest"],
         "mark_tone": ["highlight", "alert"],
+        "initial_size": ["sm", "md", "lg"],
         "gap": ["none", "xs", "sm", "md", "lg", "xl"],
         "size": ["xs", "sm", "md", "lg"],
         "image_size": ["xs", "sm", "md", "lg", "logo"],
@@ -254,6 +255,13 @@
             "container": false,
             "props": {
                 "size": { "type": "enum", "values": "@size" }
+            }
+        },
+        "initial": {
+            "container": false,
+            "props": {
+                "text": { "type": "prose" },
+                "size": { "type": "enum", "values": "@initial_size" }
             }
         },
         "packages": {
