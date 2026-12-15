@@ -457,10 +457,21 @@ final class LayoutChecks
                 $text = trim(implode(' ', self::words(['children' => self::withoutNotes([$instance['node']])])));
                 $count = $text === '' ? 0 : count(preg_split('/\s+/u', $text));
                 $left = self::leftExamples($examples, $instance['node']);
+                // The sample words a new document starts with (0.72.0) count as the template's words: a part holding
+                // nothing else is still "example words", and one with some of them left is "partly written".
+                $samples = LayoutSample::sentencesIn($text);
+                $own = trim(str_replace($samples, '', $text));
+                foreach (self::words(['children' => self::withoutNotes([$instance['node']])]) as $value) {
+                    if (LayoutSample::isSampleHeading($value)) {
+                        $samples[] = trim($value);
+                        $own = trim(preg_replace('/\s+/u', ' ', str_replace(trim($value), '', $own)) ?? $own);
+                    }
+                }
                 $state = match (true) {
                     in_array($part['kind'], ['bound', 'cta', 'record'], true) => 'drawn',
                     $left !== [] && count($left) === count($examples) => 'example words',
-                    $left !== [] => 'partly written',
+                    $samples !== [] && $left === [] && $own === '' => 'example words',
+                    $left !== [] || $samples !== [] => 'partly written',
                     $count === 0 => 'empty',
                     default => 'written',
                 };
@@ -471,7 +482,7 @@ final class LayoutChecks
                     'uid' => is_string($instance['node']['uid'] ?? null) ? $instance['node']['uid'] : null,
                     'state' => $state,
                     'words' => $count,
-                    'examples_left' => $left,
+                    'examples_left' => [...$left, ...$samples],
                     'checks' => $checks[$part['key']][$i] ?? [],
                 ];
             }

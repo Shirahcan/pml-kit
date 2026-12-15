@@ -6,6 +6,7 @@ use PHPUnit\Framework\TestCase;
 use Shirahcan\Pml\Blocks\BlockSchema;
 use Shirahcan\Pml\Layout\LayoutChecks;
 use Shirahcan\Pml\Layout\LayoutDefinition;
+use Shirahcan\Pml\Layout\LayoutSample;
 use Shirahcan\Pml\PrimitiveSchema;
 
 /**
@@ -62,6 +63,18 @@ class LayoutMapTest extends TestCase
         $this->assertSame([1, count($sections)], [$sections[0]['instance'], $sections[0]['of']]);
         $this->assertArrayHasKey('purpose', $sections[0]);
         $this->assertArrayNotHasKey('purpose', $sections[1], 'the purpose rides on the first instance only');
+    }
+
+    /** 0.72.0: a document started with sample words maps them as the template's words, not as written. */
+    public function test_sample_words_map_as_example_words_and_a_changed_part_as_written(): void
+    {
+        $layout = $this->layout();
+        $map = LayoutChecks::map($layout, LayoutSample::fill($layout->starter()));
+
+        $hook = self::of($map, 'hook')[0];
+        $this->assertSame('example words', $hook['state']);
+        $this->assertNotSame([], $hook['examples_left'], 'the sample sentences are named');
+        $this->assertNotContains('written', array_column($map, 'state'), 'nothing reads as written before the writer has written');
     }
 
     public function test_a_written_part_a_half_written_one_a_missing_one_and_a_pinned_check(): void
