@@ -68,6 +68,40 @@ final class EmailRendererTest extends TestCase
         $this->assertStringNotContainsString('nonsense', $html, 'a brand colour that is not a colour is ignored');
     }
 
+    /** Growth templates F9b-5: the reference's picture beside its words, 44% / 4% / 52%, never stacked on a phone. */
+    public function test_a_grid_can_split_narrow_wide_and_stay_side_by_side(): void
+    {
+        $cell = fn (string $w) => ['primitive' => 'box', 'children' => [['primitive' => 'p', 'children' => [['primitive' => 'text', 'props' => ['value' => $w]]]]]];
+        $split = [['primitive' => 'grid', 'props' => ['columns' => 2, 'split' => 'narrow-wide', 'stack' => false], 'children' => [$cell('Picture'), $cell('Words')]]];
+        $html = (new EmailRenderer())->render($split, $this->brand(), [], [], []);
+
+        $this->assertMatchesRegularExpression('/width="44%".*Picture.*width="4%".*width="52%".*Words/s', $html);
+        $this->assertStringNotContainsString('class="pml-email-col"', $html, 'stack: false never stacks on a phone');
+
+        $stacked = [['primitive' => 'grid', 'props' => ['columns' => 2, 'split' => 'wide-narrow'], 'children' => [$cell('A'), $cell('B')]]];
+        $html = (new EmailRenderer())->render($stacked, $this->brand(), [], [], []);
+        $this->assertMatchesRegularExpression('/width="52%".*A.*width="44%".*B/s', $html);
+        $this->assertSame(2, substr_count($html, 'class="pml-email-col"'), 'stacks by default');
+        $this->assertStringNotContainsString('width="4%"', $html, 'no empty gutter row when stacking');
+
+        $three = [['primitive' => 'grid', 'props' => ['columns' => 3, 'split' => 'narrow-wide'], 'children' => [$cell('1'), $cell('2'), $cell('3')]]];
+        $this->assertSame(3, substr_count((new EmailRenderer())->render($three, $this->brand(), [], [], []), 'width="33%"'), 'a split needs two cells; three stay even');
+    }
+
+    /** Growth templates F9b-5: the reference's red DRAW ALERT badge, in the alert colour, legible in dark mode. */
+    public function test_an_alert_mark_is_a_red_capital_badge_and_a_plain_mark_stays_a_highlight(): void
+    {
+        $mark = fn (?string $tone) => [['primitive' => 'p', 'children' => [['primitive' => 'mark', 'props' => $tone ? ['tone' => $tone] : [], 'children' => [['primitive' => 'text', 'props' => ['value' => 'Draw alert']]]]]]];
+
+        $alert = (new EmailRenderer())->render($mark('alert'), $this->brand(), [], [], []);
+        $this->assertStringContainsString('background-color:#E5383B;color:#FFFFFF;', $alert);
+        $this->assertStringContainsString('text-transform:uppercase">Draw alert</span>', $alert);
+
+        $plain = (new EmailRenderer())->render($mark(null), $this->brand(), [], [], []);
+        $this->assertStringNotContainsString('#E5383B', $plain);
+        $this->assertStringContainsString('padding:1px 6px;border-radius:4px">Draw alert</span>', $plain);
+    }
+
     public function test_real_mail_clients_get_dark_mode_a_preheader_outlook_and_a_phone_layout(): void
     {
         $html = (new EmailRenderer())->render(self::DESIGN, $this->brand(), ['preheader' => 'Your new time is inside'], self::HEADER, self::FOOTER);

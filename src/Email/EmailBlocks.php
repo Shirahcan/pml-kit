@@ -41,7 +41,7 @@ final class EmailBlocks
 
         return match ((string) ($node['primitive'] ?? '')) {
             'box', 'header', 'footer' => $this->cell($this->blocks($kids), $css),
-            'grid' => $this->grid($kids, $css),
+            'grid' => $this->grid($kids, $css, $props),
             'heading' => $this->heading($props, $style, $font),
             'p', 'text' => '<p style="margin:0 0 14px;'.$font.';font-size:'.$this->style->bodyPx($style['body_size'] ?? null).'px;line-height:1.6;color:'.$this->style->color('text').';'.$css.'">'.$this->inline($node).'</p>',
             'rich_text' => $this->richText($props, $font),
@@ -72,7 +72,11 @@ final class EmailBlocks
             'strong' => '<strong>'.$this->inlines($kids).'</strong>',
             'emphasis' => '<em>'.$this->inlines($kids).'</em>',
             'small' => '<small style="font-size:13px;color:'.$this->style->color('muted').'">'.$this->inlines($kids).'</small>',
-            'mark' => '<span style="background-color:'.$this->style->color('surface').';padding:1px 6px;border-radius:4px">'.$this->inlines($kids).'</span>',
+            // `tone: alert` is a badge (F9b-5): white 12px capitals on the alert colour. Its own colour, set inline on the
+            // span, survives dark mode (EmailHead recolours blocks, never an inline span's own colour), so it stays legible.
+            'mark' => ($props['tone'] ?? null) === 'alert'
+                ? '<span style="background-color:'.$this->style->color('alert').';color:'.$this->style->color('on_alert').';padding:2px 8px;border-radius:4px;font-size:12px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase">'.$this->inlines($kids).'</span>'
+                : '<span style="background-color:'.$this->style->color('surface').';padding:1px 6px;border-radius:4px">'.$this->inlines($kids).'</span>',
             'code' => '<code style="font-family:Menlo,Consolas,monospace;font-size:14px">'.self::h((string) ($props['text'] ?? '')).'</code>',
             'link' => '<a href="'.self::h((string) ($props['href'] ?? '')).'" style="color:'.$this->style->color('accent').';text-decoration:underline">'.$this->inlines($kids).'</a>',
             'br' => '<br>',
@@ -91,11 +95,33 @@ final class EmailBlocks
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="'.$css.'">'.$inner.'</td></tr></table>';
     }
 
-    private function grid(array $kids, string $css): string
+    /**
+     * The uneven splits (growth templates F9b-5): the reference's picture beside its words is 44% / a 4% gutter / 52%.
+     * `narrow-wide` puts the narrow cell first.
+     */
+    public const SPLITS = ['narrow-wide' => [44, 52], 'wide-narrow' => [52, 44]];
+
+    /** The gutter between the two cells of an uneven split, in percent. */
+    public const SPLIT_GUTTER = 4;
+
+    private function grid(array $kids, string $css, array $props = []): string
     {
         $cols = array_slice($kids, 0, EmailProfile::MAX_COLUMNS);
+        // `stack: false` keeps the cells side by side on a phone too (the reference's spotlight never stacks).
+        $stack = ($props['stack'] ?? true) !== false && ($props['stack'] ?? true) !== 'false';
+        $class = $stack ? ' class="pml-email-col"' : '';
+        $split = self::SPLITS[(string) ($props['split'] ?? '')] ?? null;
+        if ($split !== null && count($cols) === 2) {
+            [$a, $b] = $split;
+            $cell = fn (array $k, int $w, string $pad) => '<td'.$class.' width="'.$w.'%" valign="top" style="width:'.$w.'%;padding:'.$pad.'">'.$this->block($k).'</td>';
+            $gutter = '<td width="'.self::SPLIT_GUTTER.'%" style="width:'.self::SPLIT_GUTTER.'%;font-size:0;line-height:0">&nbsp;</td>';
+
+            // Stacking, the gutter would become an empty row of its own on a phone: the cells' own padding spaces them.
+            return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="'.$css.'"><tr>'
+                .$cell($cols[0], $a, $stack ? '0 8px 0 0' : '0').($stack ? '' : $gutter).$cell($cols[1], $b, $stack ? '0 0 0 8px' : '0').'</tr></table>';
+        }
         $width = (int) floor(100 / max(1, count($cols)));
-        $cells = implode('', array_map(fn (array $k) => '<td class="pml-email-col" width="'.$width.'%" valign="top" style="width:'.$width.'%;padding:0 8px">'.$this->block($k).'</td>', $cols));
+        $cells = implode('', array_map(fn (array $k) => '<td'.$class.' width="'.$width.'%" valign="top" style="width:'.$width.'%;padding:0 8px">'.$this->block($k).'</td>', $cols));
 
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="'.$css.'"><tr>'.$cells.'</tr></table>';
     }

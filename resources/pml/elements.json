@@ -8,6 +8,8 @@
         "cta_button_corners": ["theme", "pill", "rounded", "square"],
         "variant": ["primary", "outline", "link", "soft", "ghost"],
         "columns": ["1", "2", "3", "4", "6", "12"],
+        "split": ["even", "narrow-wide", "wide-narrow"],
+        "mark_tone": ["highlight", "alert"],
         "gap": ["none", "xs", "sm", "md", "lg", "xl"],
         "size": ["xs", "sm", "md", "lg"],
         "image_size": ["xs", "sm", "md", "lg", "logo"],
@@ -84,7 +86,9 @@
             "container": true,
             "category": "inline",
             "holds": "inline",
-            "props": {}
+            "props": {
+                "tone": { "type": "enum", "values": "@mark_tone" }
+            }
         },
         "link": {
             "container": true,
@@ -210,6 +214,8 @@
             "props": {
                 "columns": { "type": "enum", "values": "@columns", "number": true },
                 "gap": { "type": "enum", "values": "@gap" },
+                "split": { "type": "enum", "values": "@split" },
+                "stack": { "type": "bool" },
                 "anchor": { "type": "anchor" }
             }
         },

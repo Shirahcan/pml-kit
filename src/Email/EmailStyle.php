@@ -14,6 +14,8 @@ final class EmailStyle
         'info' => '#2563EB', 'tip' => '#7C3AED', 'success' => '#15803D', 'warning' => '#B45309', 'danger' => '#B91C1C',
         // The brand's strong colour and the words on it (a header band, F9b). The brand kit sets both.
         'strong' => '#050351', 'on_strong' => '#FFFFFF',
+        // An alert badge (`mark tone=alert`, F9b-5: the reference's red DRAW ALERT) and its words. The brand kit may set both.
+        'alert' => '#E5383B', 'on_alert' => '#FFFFFF',
     ];
 
     private const PADDING = ['none' => 0, 'compact' => 8, 'normal' => 16, 'spacious' => 32];
