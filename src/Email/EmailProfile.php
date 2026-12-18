@@ -281,15 +281,63 @@ final class EmailProfile
     }
 
     /** A full https address, a `{{variable}}` (filled at send time) or, for links, a mailto:/tel:. */
+    /**
+     * Origins a HOST trusts besides https:// (owner 2026-12-18, option A): its own media host on a developer machine,
+     * e.g. `http://localhost:8051`, where every template's pictures live and the inbox (Mailpit) is on the same
+     * machine. A product calls {@see trustOrigins()} at boot OUTSIDE production only; production never trusts a plain
+     * http:// address, so a real recipient never gets a picture their mail cannot load.
+     *
+     * @var list<string> lower-case origins, no trailing slash
+     */
+    private static array $trustedOrigins = [];
+
+    /**
+     * Replace the trusted origins (scheme://host[:port]). Empty strings and anything that is not an http(s) origin are
+     * ignored, so a host can pass its config straight through.
+     *
+     * @param  list<string>  $origins
+     */
+    public static function trustOrigins(array $origins): void
+    {
+        $clean = [];
+        foreach ($origins as $origin) {
+            $origin = strtolower(rtrim(trim((string) $origin), '/'));
+            if (preg_match('#^https?://[a-z0-9.\-]+(:\d+)?$#', $origin) === 1) {
+                $clean[] = $origin;
+            }
+        }
+        self::$trustedOrigins = array_values(array_unique($clean));
+    }
+
+    /** @return list<string> */
+    public static function trustedOrigins(): array
+    {
+        return self::$trustedOrigins;
+    }
+
     private static function reachable(string $url, bool $allowMail = false): bool
     {
         $url = trim($url);
 
         return $url !== '' && (
             preg_match('#^https://#i', $url) === 1
+            || self::fromTrustedOrigin($url)
             || preg_match('/^\{\{\s*[a-z0-9_]+\s*\}\}/i', $url) === 1
             || ($allowMail && preg_match('#^(mailto|tel):#i', $url) === 1)
         );
+    }
+
+    /** Whether the URL sits on an origin the host trusts: the exact origin, then a path, query or fragment, or nothing. */
+    private static function fromTrustedOrigin(string $url): bool
+    {
+        $lower = strtolower($url);
+        foreach (self::$trustedOrigins as $origin) {
+            if ($lower === $origin || in_array(substr($lower, strlen($origin), 1), ['/', '?', '#'], true) && str_starts_with($lower, $origin)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return array{code: string, at: string, text: string} */
