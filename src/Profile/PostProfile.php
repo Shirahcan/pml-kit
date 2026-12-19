@@ -42,7 +42,9 @@ final class PostProfile implements Profile
         'post_dek' => ['fields' => ['dek'], 'quickEdit' => 'dek', 'drafts' => ['dek', 'answer']],
         'post_summary' => ['fields' => ['answer'], 'quickEdit' => 'answer', 'drafts' => ['answer']],
         'post_meta' => ['fields' => []],
-        'post_author' => ['fields' => ['author_name'], 'quickEdit' => 'author_name'],
+        // The typed name, or a pick from the product's author list once it keeps one (owner 2026-12-19): the product's
+        // field catalog offers ONE of the two, and a double-click types the name only while it is a typed field.
+        'post_author' => ['fields' => ['author_name', 'author_id'], 'quickEdit' => 'author_name'],
         'post_date' => ['fields' => []],
         'post_read_time' => ['fields' => []],
         'post_reviewer' => ['fields' => []],

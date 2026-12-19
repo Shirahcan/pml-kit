@@ -291,7 +291,8 @@ class PmlSnapshotBuilder
         // post_date kind="updated") since 0.26.0.
         // `home_url` (the site's root, the first breadcrumb "Home > Blog > Category") since 0.27.0.
         // `answer` (the post's summary, for post_summary) since 0.31.0.
-        $keep = ['title', 'dek', 'answer', 'category', 'tags', 'author_name', 'published_at', 'updated_at', 'read_minutes', 'reviewer', 'last_verified_at', 'cover', 'related', 'sources', 'blog_url', 'home_url'];
+        // `author_role` (a listed author's role or credential, for the byline beside the name) since 0.76.0.
+        $keep = ['title', 'dek', 'answer', 'category', 'tags', 'author_name', 'author_role', 'published_at', 'updated_at', 'read_minutes', 'reviewer', 'last_verified_at', 'cover', 'related', 'sources', 'blog_url', 'home_url'];
         $out = [];
 
         foreach ($keep as $field) {

@@ -143,7 +143,7 @@ final class PostProfileTest extends TestCase
 
         // pml-ui src/builder/editor/PieceFields.tsx PIECE_FIELDS and PIECE_TEXT_FIELD, Portify GrowthPostConsoleController::DRAFTS.
         $this->assertEqualsCanonicalizing([
-            'post_title' => ['title'], 'post_dek' => ['dek'], 'post_author' => ['author_name'], 'post_category' => ['category_id'],
+            'post_title' => ['title'], 'post_dek' => ['dek'], 'post_author' => ['author_name', 'author_id'], 'post_category' => ['category_id'],
             'post_cover' => ['cover'], 'post_tags' => ['tags'], 'post_story' => ['story_id'], 'post_sources_badge' => ['facts'],
             'post_cta' => ['cta_kind', 'cta_ref'], 'post_summary' => ['answer'], 'post_sources' => ['facts'],
         ], $fields);

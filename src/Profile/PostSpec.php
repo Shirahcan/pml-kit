@@ -19,6 +19,7 @@ final class PostSpec
         'dek' => 'the standfirst (the line under the title)',
         'answer' => 'the short answer',
         'author_name' => 'the author',
+        'author_id' => 'the author (picked from the author list)',
         'tags' => 'the tags',
         'cover' => 'the cover picture',
         'facts' => 'the sources and figures',
